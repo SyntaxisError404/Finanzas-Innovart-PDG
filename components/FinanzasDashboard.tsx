@@ -15,10 +15,10 @@ import {
   PiggyBank,
   Receipt,
   TrendingDown,
-  TrendingUp,
   Upload,
   Users,
   Wallet,
+  Wifi,
   X,
 } from 'lucide-react';
 import { logoutAction } from '@/app/actions/auth';
@@ -36,16 +36,18 @@ import ExcelUploadModal from './admin/ExcelUploadModal';
 interface FinanzasDashboardProps {
   initialStore: FinanzasStore;
   tasaUsdInicial?: number;
+  isBcvLive?: boolean;
   currentUsername?: string;
 }
 
 type DashboardTab = 'resumen' | 'pagos' | 'gastos';
 
-const TASA_STORAGE_KEY = 'innovart_finanzas_tasa_usd';
+const TASA_STORAGE_KEY = 'innovart_finanzas_tasa_manual';
 
 export default function FinanzasDashboard({
   initialStore,
   tasaUsdInicial = 50,
+  isBcvLive = false,
   currentUsername = 'Admin',
 }: FinanzasDashboardProps) {
   const router = useRouter();
@@ -84,6 +86,17 @@ export default function FinanzasDashboard({
   const activeReport: ReporteFinanciero =
     store.reports.find((r) => r.id === store.activeReportId) ||
     store.reports[0];
+
+  const handleResetBcvTasa = () => {
+    setTasaUsd(tasaUsdInicial > 0 ? tasaUsdInicial : 50);
+    setTasaDraft(String(tasaUsdInicial > 0 ? tasaUsdInicial : 50));
+    try {
+      window.localStorage.removeItem(TASA_STORAGE_KEY);
+    } catch {
+      // Ignorar
+    }
+    setEditingTasa(false);
+  };
 
   const handleSaveTasa = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -357,6 +370,16 @@ export default function FinanzasDashboard({
                     >
                       <Check className="w-3 h-3" />
                     </button>
+                    {isBcvLive && (
+                      <button
+                        type="button"
+                        onClick={handleResetBcvTasa}
+                        title="Usar tasa oficial BCV"
+                        className="px-2 h-6 rounded-full bg-purple-50 text-[#6838a8] text-[10px] font-semibold hover:bg-purple-100 transition cursor-pointer"
+                      >
+                        BCV
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setEditingTasa(false)}
@@ -374,9 +397,15 @@ export default function FinanzasDashboard({
                     }}
                     className="h-9 px-3.5 rounded-full bg-white border border-zinc-200/80 hover:border-purple-300 text-xs font-medium text-zinc-700 inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
                   >
-                    <span className="text-zinc-400">Tasa:</span>
+                    <span className="text-zinc-400">
+                      {isBcvLive ? 'BCV:' : 'Tasa:'}
+                    </span>
                     <span className="font-semibold text-zinc-900 tabular-nums">
-                      {tasaUsd} Bs/$
+                      {tasaUsd.toLocaleString('es-VE', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}{' '}
+                      Bs/$
                     </span>
                     <Edit2 className="w-3 h-3 text-zinc-400" />
                   </button>
@@ -391,46 +420,68 @@ export default function FinanzasDashboard({
               <div className="space-y-5">
                 {/* 4 Tarjetas KPI */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                  {/* KPI 1: Saldo Restante Disponible */}
-                  <div className="rounded-[24px] p-5 bg-gradient-to-br from-[#2d1b4e] via-[#4c2f82] to-[#6838a8] text-white shadow-[0_14px_34px_-12px_rgba(104,56,168,0.55)] flex flex-col justify-between">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-purple-200">
-                        Saldo Restante Disponible
+                  {/* KPI 1: Tarjeta Contactless RECAUDACIÓN BCV */}
+                  <div className="relative overflow-hidden rounded-[24px] p-5 bg-gradient-to-br from-[#6d28d9] via-[#5e27a8] to-[#3f187d] text-white shadow-[0_14px_34px_-12px_rgba(104,56,168,0.55)] flex flex-col justify-between">
+                    {/* Círculo translúcido decorativo arriba a la derecha */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-7 -right-7 w-28 h-28 rounded-full bg-white/10"
+                    />
+
+                    <div className="relative z-10 flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold tracking-wider uppercase text-purple-100">
+                        RECAUDACIÓN BCV
                       </span>
-                      <span className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
-                        <Wallet className="w-4 h-4 text-white" />
-                      </span>
+                      <Wifi className="w-4 h-4 text-purple-100/90 rotate-90 shrink-0" />
                     </div>
-                    <div className="mt-4">
-                      <p className="text-2xl font-bold tracking-tight tabular-nums">
-                        {formatBs(activeReport.saldoRestanteBs)}
+
+                    <div className="relative z-10 mt-3">
+                      <p className="text-[11px] text-purple-200/90">
+                        Total Equivalente en Dólares
                       </p>
-                      <p className="text-xs text-purple-200 mt-1 tabular-nums">
-                        {formatUsd(activeReport.saldoRestanteBs, tasaUsd)} •{' '}
-                        {pctRestante.toFixed(1)}% del fondo
+                      <p className="text-[28px] font-bold tracking-tight tabular-nums leading-tight mt-0.5">
+                        {formatUsd(activeReport.ingresosPagosBs, tasaUsd)}
                       </p>
+                      <p className="text-xs font-medium text-purple-100/90 mt-0.5 tabular-nums">
+                        Bs.{' '}
+                        {activeReport.ingresosPagosBs.toLocaleString('es-VE', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </p>
+                    </div>
+
+                    <div className="relative z-10 mt-3.5 pt-2.5 border-t border-white/15 flex items-center justify-between gap-2 text-[11px] text-purple-100/90 tabular-nums">
+                      <span>
+                        Tesorería:{' '}
+                        <strong className="font-semibold text-white">
+                          {formatUsd(activeReport.saldoRestanteBs, tasaUsd)}
+                        </strong>
+                      </span>
+                      <span className="font-medium">
+                        {activeReport.totalIntegrantes} personas
+                      </span>
                     </div>
                   </div>
 
-                  {/* KPI 2: Ingresos por Pagos */}
+                  {/* KPI 2: Saldo Restante Disponible */}
                   <div className="bg-white rounded-[24px] p-5 border border-zinc-200/70 shadow-[0_2px_10px_-3px_rgba(0,0,0,0.03)] flex flex-col justify-between">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-medium text-zinc-500">
-                        Ingresos por Pagos
+                        Saldo Restante Disponible
                       </span>
                       <span className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                        <TrendingUp className="w-4 h-4" />
+                        <Wallet className="w-4 h-4" />
                       </span>
                     </div>
                     <div className="mt-4">
                       <p className="text-2xl font-bold text-zinc-900 tracking-tight tabular-nums">
-                        {formatBs(activeReport.ingresosPagosBs)}
+                        {formatBs(activeReport.saldoRestanteBs)}
                       </p>
                       <p className="text-xs text-zinc-400 mt-1 tabular-nums">
-                        {formatUsd(activeReport.ingresosPagosBs, tasaUsd)} •{' '}
+                        {formatUsd(activeReport.saldoRestanteBs, tasaUsd)} •{' '}
                         <span className="text-emerald-700 font-semibold">
-                          {activeReport.solventes}/{activeReport.totalIntegrantes}{' '}
-                          solventes
+                          {pctRestante.toFixed(1)}% disponible
                         </span>
                       </p>
                     </div>
