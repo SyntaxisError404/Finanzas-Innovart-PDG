@@ -222,7 +222,7 @@ export default function FinanzasDashboard({
             </div>
           </div>
 
-          {/* Tabs centrales (Desktop) */}
+          {/* Tabs centrales (Desktop) con ícono de cada módulo */}
           <nav className="hidden md:flex items-center bg-zinc-100/85 p-1 rounded-full border border-zinc-200/50 gap-1">
             {navItems.map((item) => {
               const isActive = activeTab === item.id;
@@ -231,12 +231,19 @@ export default function FinanzasDashboard({
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${
                     isActive
                       ? 'bg-white text-zinc-900 shadow-2xs font-semibold'
                       : 'text-zinc-500 hover:text-zinc-900'
                   }`}
                 >
+                  <span
+                    className={
+                      isActive ? 'text-[#6838a8]' : 'text-zinc-400'
+                    }
+                  >
+                    {item.icon}
+                  </span>
                   <span>{item.label}</span>
                   {item.badge !== undefined && (
                     <span className="px-1.5 py-0.2 rounded-full bg-purple-100 text-[#6838a8] text-[10px] font-bold tabular-nums">
@@ -308,68 +315,9 @@ export default function FinanzasDashboard({
         </nav>
 
         {/* =====================================================================
-            CUERPO CON RAIL IZQUIERDO + ÁREA PRINCIPAL
+            ÁREA PRINCIPAL
             ===================================================================== */}
-        <div className="flex gap-5 items-stretch">
-          {/* Rail flotante izquierdo (Desktop) */}
-          <aside className="hidden lg:flex flex-col justify-between items-center w-13 shrink-0 py-1 gap-4">
-            <div className="bg-white border border-zinc-200/70 rounded-full p-1.5 shadow-2xs flex flex-col gap-1.5">
-              {navItems.map((item) => {
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setActiveTab(item.id)}
-                    title={item.label}
-                    className={`w-9 h-9 rounded-full flex items-center justify-center transition cursor-pointer ${
-                      isActive
-                        ? 'bg-[#6838a8] text-white shadow-sm'
-                        : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
-                    }`}
-                  >
-                    {item.icon}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="bg-white border border-zinc-200/70 rounded-full p-1.5 shadow-2xs flex flex-col gap-1.5">
-              <button
-                type="button"
-                onClick={() => setShowUploadModal(true)}
-                title="Subir archivo Excel"
-                className="w-9 h-9 rounded-full flex items-center justify-center text-[#6838a8] hover:bg-purple-50 transition cursor-pointer"
-              >
-                <Upload className="w-4 h-4" />
-              </button>
-              {activeReport && (
-                <button
-                  type="button"
-                  onClick={handleExportCsv}
-                  title="Descargar reporte CSV"
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 transition cursor-pointer"
-                >
-                  <Download className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-
-            <div className="bg-white border border-zinc-200/70 rounded-full p-1.5 shadow-2xs flex flex-col gap-1.5">
-              <form action={logoutAction}>
-                <button
-                  type="submit"
-                  title="Cerrar sesión"
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 transition cursor-pointer"
-                >
-                  <LogOut className="w-4 h-4" />
-                </button>
-              </form>
-            </div>
-          </aside>
-
-          {/* Contenido Principal */}
-          <div className="flex-1 min-w-0 space-y-5">
+        <div className="space-y-5">
             {/* Banner cuando se inspecciona un trimestre archivado */}
             {isViewingHistory && activeReport && (
               <div className="rounded-2xl bg-[#f4f0fa] border border-purple-300/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -783,7 +731,6 @@ export default function FinanzasDashboard({
             {activeTab === 'gastos' && activeReport && (
               <GastosTableCard report={activeReport} tasaUsd={tasaUsd} />
             )}
-          </div>
         </div>
       </div>
 
