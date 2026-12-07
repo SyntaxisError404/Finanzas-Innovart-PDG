@@ -9,7 +9,6 @@ import {
   Calendar,
   Check,
   CheckCircle2,
-  DollarSign,
   Download,
   Edit2,
   FileSpreadsheet,
@@ -343,14 +342,6 @@ export default function FinanzasDashboard({
                 className="w-9 h-9 rounded-full flex items-center justify-center text-[#6838a8] hover:bg-purple-50 transition cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditingTasa((prev) => !prev)}
-                title="Ajustar tasa Bs / USD"
-                className="w-9 h-9 rounded-full flex items-center justify-center text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 transition cursor-pointer"
-              >
-                <DollarSign className="w-4 h-4" />
               </button>
               {activeReport && (
                 <button
