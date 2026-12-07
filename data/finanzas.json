@@ -1,0 +1,253 @@
+{
+  "activeReportId": "innovart-sep-dic-2026",
+  "reports": [
+    {
+      "id": "innovart-sep-dic-2026",
+      "nombreArchivo": "Relacion_Pagos_Gastos_INNOVART_2026.xlsx",
+      "titulo": "PROYECTO INNOVART — GESTIÓN FINANCIERA",
+      "subtitulo": "Relación de aportes de integrantes, gastos operativos y control de caja",
+      "periodo": "Septiembre – Diciembre 2026 | Universidad Tecnológica del Centro (UNITEC)",
+      "fechaCarga": "2026-12-06T23:00:00.000Z",
+      "cargadoPor": "Sistema (Excel Base)",
+      "saldoInicialBs": 21233.84,
+      "ingresosPagosBs": 59272.36,
+      "totalGastosBs": 65770.37,
+      "saldoRestanteBs": 14735.83,
+      "totalIntegrantes": 13,
+      "solventes": 13,
+      "pendientes": 0,
+      "pagos": [
+        {
+          "id": "pago-1",
+          "numero": 1,
+          "cedula": "32,018,506",
+          "nombre": "Anthony",
+          "apellido": "Osuna",
+          "correo": "toni.osuna27@gmail.com",
+          "montoBs": 4440,
+          "estado": "Pagado",
+          "fechaPago": null,
+          "calificacion": null
+        },
+        {
+          "id": "pago-2",
+          "numero": 2,
+          "cedula": "33,084,863",
+          "nombre": "Cristhian",
+          "apellido": "Vllasana",
+          "correo": "cristhianvillasana0708@gmail.com",
+          "montoBs": 4440.59,
+          "estado": "Pagado",
+          "fechaPago": null,
+          "calificacion": null
+        },
+        {
+          "id": "pago-3",
+          "numero": 3,
+          "cedula": "31,753,009",
+          "nombre": "Cristhian",
+          "apellido": "Espinoza",
+          "correo": "espinoza1212cristian@gmail.com",
+          "montoBs": 4396,
+          "estado": "Pagado",
+          "fechaPago": null,
+          "calificacion": null
+        },
+        {
+          "id": "pago-4",
+          "numero": 4,
+          "cedula": "31,456,752",
+          "nombre": "Diego",
+          "apellido": "Melo",
+          "correo": "diegoalb.m.p@gmail.com",
+          "montoBs": 4416.98,
+          "estado": "Pagado",
+          "fechaPago": null,
+          "calificacion": null
+        },
+        {
+          "id": "pago-5",
+          "numero": 5,
+          "cedula": "32,583,858",
+          "nombre": "Diego",
+          "apellido": "Romero",
+          "correo": "enriquesulbarandiego@gmail.com",
+          "montoBs": 4989.61,
+          "estado": "Pagado",
+          "fechaPago": null,
+          "calificacion": null
+        },
+        {
+          "id": "pago-6",
+          "numero": 6,
+          "cedula": "33,004,506",
+          "nombre": "Enyerling",
+          "apellido": "Lozada",
+          "correo": "enyerlinglozada26@gmail.com",
+          "montoBs": 4423.75,
+          "estado": "Pagado",
+          "fechaPago": null,
+          "calificacion": null
+        },
+        {
+          "id": "pago-7",
+          "numero": 7,
+          "cedula": "32,276,125",
+          "nombre": "Fernanda",
+          "apellido": "Bonive",
+          "correo": "fernandabonive@gmail.com",
+          "montoBs": 5005.93,
+          "estado": "Pagado",
+          "fechaPago": null,
+          "calificacion": null
+        },
+        {
+          "id": "pago-8",
+          "numero": 8,
+          "cedula": "31,395,251",
+          "nombre": "Flavio",
+          "apellido": "Speziale",
+          "correo": "flaviospeziale0503@gmail.com",
+          "montoBs": 4396,
+          "estado": "Pagado",
+          "fechaPago": null,
+          "calificacion": null
+        },
+        {
+          "id": "pago-9",
+          "numero": 9,
+          "cedula": "32,487,801",
+          "nombre": "Franklin",
+          "apellido": "Perez",
+          "correo": "fperezcallama56@gmail.com",
+          "montoBs": 4373.66,
+          "estado": "Pagado",
+          "fechaPago": null,
+          "calificacion": null
+        },
+        {
+          "id": "pago-10",
+          "numero": 10,
+          "cedula": "32,111,229",
+          "nombre": "Gabriela",
+          "apellido": "Avendaño",
+          "correo": "gabrielaauniversity@gmail.com",
+          "montoBs": 4450,
+          "estado": "Pagado",
+          "fechaPago": null,
+          "calificacion": null
+        },
+        {
+          "id": "pago-11",
+          "numero": 11,
+          "cedula": "32,027,227",
+          "nombre": "Leonardo",
+          "apellido": "Ramos",
+          "correo": "leonardoramos1027@gmail.com",
+          "montoBs": 4440.59,
+          "estado": "Pagado",
+          "fechaPago": null,
+          "calificacion": null
+        },
+        {
+          "id": "pago-12",
+          "numero": 12,
+          "cedula": "27,347,451",
+          "nombre": "Maikel",
+          "apellido": "Barrientos",
+          "correo": "barrientosmaikel10@gmail.com",
+          "montoBs": 4440.59,
+          "estado": "Pagado",
+          "fechaPago": null,
+          "calificacion": null
+        },
+        {
+          "id": "pago-13",
+          "numero": 13,
+          "cedula": "32,614,746",
+          "nombre": "Oliannys",
+          "apellido": "Acosta",
+          "correo": "",
+          "montoBs": 5058.66,
+          "estado": "Pagado",
+          "fechaPago": null,
+          "calificacion": null
+        }
+      ],
+      "gastos": [
+        {
+          "id": "gasto-1",
+          "numero": 1,
+          "concepto": "Pago Cuenta Canvas",
+          "montoBs": 978,
+          "porcentaje": 1.5,
+          "fechaGasto": null
+        },
+        {
+          "id": "gasto-2",
+          "numero": 2,
+          "concepto": "Intrumentos de Proyecto",
+          "montoBs": 13333.35,
+          "porcentaje": 20.3,
+          "fechaGasto": null
+        },
+        {
+          "id": "gasto-3",
+          "numero": 3,
+          "concepto": "Gastos Delivery",
+          "montoBs": 5644.45,
+          "porcentaje": 8.6,
+          "fechaGasto": null
+        },
+        {
+          "id": "gasto-4",
+          "numero": 4,
+          "concepto": "Gastos Papeleria",
+          "montoBs": 5000,
+          "porcentaje": 7.6,
+          "fechaGasto": null
+        },
+        {
+          "id": "gasto-5",
+          "numero": 5,
+          "concepto": "Gastos Refrescos",
+          "montoBs": 1000,
+          "porcentaje": 1.5,
+          "fechaGasto": null
+        },
+        {
+          "id": "gasto-6",
+          "numero": 6,
+          "concepto": "Gastos Chucherias",
+          "montoBs": 4200,
+          "porcentaje": 6.4,
+          "fechaGasto": null
+        },
+        {
+          "id": "gasto-7",
+          "numero": 7,
+          "concepto": "Gastos Premios del Bingo",
+          "montoBs": 10570.36,
+          "porcentaje": 16.1,
+          "fechaGasto": null
+        },
+        {
+          "id": "gasto-8",
+          "numero": 8,
+          "concepto": "Compra de Sensor Biometrico",
+          "montoBs": 23534.21,
+          "porcentaje": 35.8,
+          "fechaGasto": null
+        },
+        {
+          "id": "gasto-9",
+          "numero": 9,
+          "concepto": "Pago Canvas",
+          "montoBs": 1510,
+          "porcentaje": 2.3,
+          "fechaGasto": null
+        }
+      ]
+    }
+  ]
+}

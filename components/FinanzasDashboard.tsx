@@ -1,0 +1,611 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  ArrowUpRight,
+  Calendar,
+  Check,
+  CheckCircle2,
+  DollarSign,
+  Download,
+  Edit2,
+  LayoutGrid,
+  LogOut,
+  PiggyBank,
+  Receipt,
+  TrendingDown,
+  TrendingUp,
+  Upload,
+  Users,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { logoutAction } from '@/app/actions/auth';
+import { FinanzasStore, ReporteFinanciero } from '@/lib/types';
+import {
+  buildFinanzasCsv,
+  formatBs,
+  formatUsd,
+} from './admin/formatters';
+import GastosChartCard from './admin/GastosChartCard';
+import PagosTableCard from './admin/PagosTableCard';
+import GastosTableCard from './admin/GastosTableCard';
+import ExcelUploadModal from './admin/ExcelUploadModal';
+
+interface FinanzasDashboardProps {
+  initialStore: FinanzasStore;
+  tasaUsdInicial?: number;
+  currentUsername?: string;
+}
+
+type DashboardTab = 'resumen' | 'pagos' | 'gastos';
+
+const TASA_STORAGE_KEY = 'innovart_finanzas_tasa_usd';
+
+export default function FinanzasDashboard({
+  initialStore,
+  tasaUsdInicial = 50,
+  currentUsername = 'Admin',
+}: FinanzasDashboardProps) {
+  const router = useRouter();
+  const [store, setStore] = useState<FinanzasStore>(initialStore);
+  const [activeTab, setActiveTab] = useState<DashboardTab>('resumen');
+  const [showUploadModal, setShowUploadModal] = useState(false);
+
+  // Tasa Bs / USD editable en vivo
+  const [tasaUsd, setTasaUsd] = useState<number>(
+    tasaUsdInicial > 0 ? tasaUsdInicial : 50
+  );
+  const [editingTasa, setEditingTasa] = useState(false);
+  const [tasaDraft, setTasaDraft] = useState(
+    String(tasaUsdInicial > 0 ? tasaUsdInicial : 50)
+  );
+
+  useEffect(() => {
+    setStore(initialStore);
+  }, [initialStore]);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(TASA_STORAGE_KEY);
+      if (saved) {
+        const parsed = parseFloat(saved);
+        if (!Number.isNaN(parsed) && parsed > 0) {
+          setTasaUsd(parsed);
+          setTasaDraft(String(parsed));
+        }
+      }
+    } catch {
+      // Ignorar si almacenamiento está bloqueado
+    }
+  }, []);
+
+  const activeReport: ReporteFinanciero =
+    store.reports.find((r) => r.id === store.activeReportId) ||
+    store.reports[0];
+
+  const handleSaveTasa = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const parsed = parseFloat(tasaDraft);
+    if (!Number.isNaN(parsed) && parsed > 0) {
+      setTasaUsd(parsed);
+      try {
+        window.localStorage.setItem(TASA_STORAGE_KEY, String(parsed));
+      } catch {
+        // Ignorar
+      }
+    }
+    setEditingTasa(false);
+  };
+
+  const handleExportCsv = () => {
+    const csv = buildFinanzasCsv(activeReport, tasaUsd);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute(
+      'download',
+      `innovart-finanzas-${new Date().toISOString().slice(0, 10)}.csv`
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const totalFondos =
+    activeReport.saldoInicialBs + activeReport.ingresosPagosBs;
+  const pctEjecutado =
+    totalFondos > 0
+      ? Math.round((activeReport.totalGastosBs / totalFondos) * 1000) / 10
+      : 0;
+  const pctRestante =
+    totalFondos > 0
+      ? Math.round((activeReport.saldoRestanteBs / totalFondos) * 1000) / 10
+      : 0;
+  const pctSolvencia =
+    activeReport.totalIntegrantes > 0
+      ? Math.round(
+          (activeReport.solventes / activeReport.totalIntegrantes) * 100
+        )
+      : 0;
+
+  const navItems: {
+    id: DashboardTab;
+    label: string;
+    icon: React.ReactNode;
+  }[] = [
+    {
+      id: 'resumen',
+      label: 'Resumen',
+      icon: <LayoutGrid className="w-4 h-4" />,
+    },
+    { id: 'pagos', label: 'Pagos', icon: <Users className="w-4 h-4" /> },
+    { id: 'gastos', label: 'Gastos', icon: <Receipt className="w-4 h-4" /> },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#f2f4f6] text-zinc-900 font-sans antialiased p-2 sm:p-4 lg:p-6">
+      <div className="max-w-[1280px] mx-auto bg-[#fafafa] rounded-[24px] sm:rounded-[32px] border border-zinc-200/80 shadow-[0_12px_40px_-16px_rgba(0,0,0,0.08)] p-3.5 sm:p-6 space-y-5">
+        {/* =====================================================================
+            BARRA SUPERIOR
+            ===================================================================== */}
+        <header className="bg-white rounded-full px-3 sm:px-5 py-2 border border-zinc-200/70 shadow-[0_2px_8px_-2px_rgba(0,0,0,0.03)] flex items-center justify-between gap-2">
+          {/* Logo Marca INNOVART */}
+          <div className="flex items-center gap-2.5 pl-1">
+            <img
+              src="/logo.png"
+              alt="INNOVART"
+              className="w-8 h-8 rounded-lg object-cover shadow-xs shrink-0 border border-purple-200/50"
+            />
+            <div className="leading-tight">
+              <span className="font-semibold text-sm sm:text-base text-zinc-900 tracking-tight block">
+                INNOVART
+              </span>
+              <span className="text-[10px] text-zinc-400 hidden sm:block">
+                Gestión Financiera • Excel
+              </span>
+            </div>
+          </div>
+
+          {/* Tabs centrales (Desktop) */}
+          <nav className="hidden md:flex items-center bg-zinc-100/85 p-1 rounded-full border border-zinc-200/50 gap-1">
+            {navItems.map((item) => {
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`px-4 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
+                    isActive
+                      ? 'bg-white text-zinc-900 shadow-2xs font-semibold'
+                      : 'text-zinc-500 hover:text-zinc-900'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Controles derechos */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setShowUploadModal(true)}
+              className="h-9 px-3.5 rounded-full bg-[#6838a8] hover:bg-[#572c91] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition shadow-xs cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Cargar Excel</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              title="Descargar reporte CSV"
+              className="w-9 h-9 rounded-full bg-zinc-100/80 hover:bg-zinc-200/70 text-zinc-600 flex items-center justify-center transition cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+            </button>
+
+            <form action={logoutAction}>
+              <button
+                type="submit"
+                title="Cerrar sesión"
+                className="h-9 px-3 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition shrink-0 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Salir</span>
+              </button>
+            </form>
+          </div>
+        </header>
+
+        {/* Navegación móvil (< md) */}
+        <nav className="flex md:hidden items-center bg-white p-1 rounded-full border border-zinc-200/80 gap-1 overflow-x-auto">
+          {navItems.map((item) => {
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`flex-1 py-1.5 px-3 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
+                  isActive
+                    ? 'bg-[#6838a8] text-white shadow-2xs font-semibold'
+                    : 'text-zinc-500 hover:text-zinc-900'
+                }`}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* =====================================================================
+            CUERPO CON RAIL IZQUIERDO + ÁREA PRINCIPAL
+            ===================================================================== */}
+        <div className="flex gap-5 items-stretch">
+          {/* Rail flotante izquierdo (Desktop) */}
+          <aside className="hidden lg:flex flex-col justify-between items-center w-13 shrink-0 py-1 gap-4">
+            <div className="bg-white border border-zinc-200/70 rounded-full p-1.5 shadow-2xs flex flex-col gap-1.5">
+              {navItems.map((item) => {
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveTab(item.id)}
+                    title={item.label}
+                    className={`w-9 h-9 rounded-full flex items-center justify-center transition cursor-pointer ${
+                      isActive
+                        ? 'bg-[#6838a8] text-white shadow-sm'
+                        : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
+                    }`}
+                  >
+                    {item.icon}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="bg-white border border-zinc-200/70 rounded-full p-1.5 shadow-2xs flex flex-col gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowUploadModal(true)}
+                title="Subir archivo Excel"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-[#6838a8] hover:bg-purple-50 transition cursor-pointer"
+              >
+                <Upload className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditingTasa((prev) => !prev)}
+                title="Ajustar tasa Bs / USD"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 transition cursor-pointer"
+              >
+                <DollarSign className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                title="Descargar reporte CSV"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 transition cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="bg-white border border-zinc-200/70 rounded-full p-1.5 shadow-2xs flex flex-col gap-1.5">
+              <form action={logoutAction}>
+                <button
+                  type="submit"
+                  title="Cerrar sesión"
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 transition cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </form>
+            </div>
+          </aside>
+
+          {/* Contenido Principal */}
+          <div className="flex-1 min-w-0 space-y-5">
+            {/* Fila de Saludo, Período y Tasa USD */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h1 className="text-2xl sm:text-[28px] font-semibold text-zinc-900 tracking-tight leading-tight">
+                  Bienvenido,{' '}
+                  <span className="text-zinc-400 font-normal">
+                    {currentUsername}
+                  </span>
+                </h1>
+                <div className="flex flex-wrap items-center gap-2 mt-1">
+                  <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500">
+                    <Calendar className="w-3.5 h-3.5 text-[#6838a8]" />
+                    <span>{activeReport.periodo}</span>
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+
+                {editingTasa ? (
+                  <form
+                    onSubmit={handleSaveTasa}
+                    className="inline-flex items-center gap-1.5 bg-white border border-purple-500 rounded-full px-3 py-1 shadow-xs"
+                  >
+                    <span className="text-[11px] font-medium text-zinc-500">
+                      Bs/$:
+                    </span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      value={tasaDraft}
+                      onChange={(e) => setTasaDraft(e.target.value)}
+                      className="w-16 text-xs font-semibold text-zinc-900 bg-transparent focus:outline-none tabular-nums"
+                      autoFocus
+                    />
+                    <button
+                      type="submit"
+                      className="w-6 h-6 rounded-full bg-[#6838a8] text-white flex items-center justify-center cursor-pointer"
+                    >
+                      <Check className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingTasa(false)}
+                      className="w-6 h-6 rounded-full bg-zinc-100 text-zinc-500 flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTasaDraft(String(tasaUsd));
+                      setEditingTasa(true);
+                    }}
+                    className="h-9 px-3.5 rounded-full bg-white border border-zinc-200/80 hover:border-purple-300 text-xs font-medium text-zinc-700 inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
+                  >
+                    <span className="text-zinc-400">Tasa:</span>
+                    <span className="font-semibold text-zinc-900 tabular-nums">
+                      {tasaUsd} Bs/$
+                    </span>
+                    <Edit2 className="w-3 h-3 text-zinc-400" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* =================================================================
+                VISTA 1: RESUMEN GENERAL
+                ================================================================= */}
+            {activeTab === 'resumen' && (
+              <div className="space-y-5">
+                {/* 4 Tarjetas KPI */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                  {/* KPI 1: Saldo Restante Disponible */}
+                  <div className="rounded-[24px] p-5 bg-gradient-to-br from-[#2d1b4e] via-[#4c2f82] to-[#6838a8] text-white shadow-[0_14px_34px_-12px_rgba(104,56,168,0.55)] flex flex-col justify-between">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-purple-200">
+                        Saldo Restante Disponible
+                      </span>
+                      <span className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
+                        <Wallet className="w-4 h-4 text-white" />
+                      </span>
+                    </div>
+                    <div className="mt-4">
+                      <p className="text-2xl font-bold tracking-tight tabular-nums">
+                        {formatBs(activeReport.saldoRestanteBs)}
+                      </p>
+                      <p className="text-xs text-purple-200 mt-1 tabular-nums">
+                        {formatUsd(activeReport.saldoRestanteBs, tasaUsd)} •{' '}
+                        {pctRestante.toFixed(1)}% del fondo
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* KPI 2: Ingresos por Pagos */}
+                  <div className="bg-white rounded-[24px] p-5 border border-zinc-200/70 shadow-[0_2px_10px_-3px_rgba(0,0,0,0.03)] flex flex-col justify-between">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-zinc-500">
+                        Ingresos por Pagos
+                      </span>
+                      <span className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                        <TrendingUp className="w-4 h-4" />
+                      </span>
+                    </div>
+                    <div className="mt-4">
+                      <p className="text-2xl font-bold text-zinc-900 tracking-tight tabular-nums">
+                        {formatBs(activeReport.ingresosPagosBs)}
+                      </p>
+                      <p className="text-xs text-zinc-400 mt-1 tabular-nums">
+                        {formatUsd(activeReport.ingresosPagosBs, tasaUsd)} •{' '}
+                        <span className="text-emerald-700 font-semibold">
+                          {activeReport.solventes}/{activeReport.totalIntegrantes}{' '}
+                          solventes
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* KPI 3: Total Gastos Ejecutados */}
+                  <div className="bg-white rounded-[24px] p-5 border border-zinc-200/70 shadow-[0_2px_10px_-3px_rgba(0,0,0,0.03)] flex flex-col justify-between">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-zinc-500">
+                        Total Gastos Ejecutados
+                      </span>
+                      <span className="w-8 h-8 rounded-full bg-amber-50 text-amber-700 flex items-center justify-center">
+                        <TrendingDown className="w-4 h-4" />
+                      </span>
+                    </div>
+                    <div className="mt-4">
+                      <p className="text-2xl font-bold text-zinc-900 tracking-tight tabular-nums">
+                        {formatBs(activeReport.totalGastosBs)}
+                      </p>
+                      <p className="text-xs text-zinc-400 mt-1 tabular-nums">
+                        {formatUsd(activeReport.totalGastosBs, tasaUsd)} •{' '}
+                        {pctEjecutado.toFixed(1)}% ejecutado (
+                        {activeReport.gastos.length} rubros)
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* KPI 4: Saldo Inicial en Caja */}
+                  <div className="bg-white rounded-[24px] p-5 border border-zinc-200/70 shadow-[0_2px_10px_-3px_rgba(0,0,0,0.03)] flex flex-col justify-between">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-zinc-500">
+                        Saldo Inicial en Caja
+                      </span>
+                      <span className="w-8 h-8 rounded-full bg-purple-50 text-[#6838a8] flex items-center justify-center">
+                        <PiggyBank className="w-4 h-4" />
+                      </span>
+                    </div>
+                    <div className="mt-4">
+                      <p className="text-2xl font-bold text-zinc-900 tracking-tight tabular-nums">
+                        {formatBs(activeReport.saldoInicialBs)}
+                      </p>
+                      <p className="text-xs text-zinc-400 mt-1 tabular-nums">
+                        {formatUsd(activeReport.saldoInicialBs, tasaUsd)} • Fondos
+                        totales {formatBs(totalFondos)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Fila intermedia: Gráfico + Estado de Solvencia y Cuadre */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                  <div className="lg:col-span-2">
+                    <GastosChartCard
+                      gastos={activeReport.gastos}
+                      pagos={activeReport.pagos}
+                      tasaUsd={tasaUsd}
+                      onInspectGastos={() => setActiveTab('gastos')}
+                    />
+                  </div>
+
+                  {/* Estado de Solvencia y Resumen Rápido */}
+                  <div className="bg-white rounded-[24px] p-5 border border-zinc-200/70 shadow-[0_2px_10px_-3px_rgba(0,0,0,0.03)] flex flex-col justify-between space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h2 className="text-sm font-semibold text-zinc-900">
+                          Control de Solvencia
+                        </h2>
+                        <p className="text-[11px] text-zinc-400">
+                          Aportes de integrantes del período
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('pagos')}
+                        title="Ir a Pagos"
+                        className="w-8 h-8 rounded-full border border-zinc-200 hover:bg-zinc-50 text-zinc-600 flex items-center justify-center transition cursor-pointer"
+                      >
+                        <ArrowUpRight className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="rounded-2xl bg-[#faf8fd] border border-purple-100 p-4 space-y-3">
+                      <div className="flex items-end justify-between">
+                        <div>
+                          <p className="text-3xl font-bold text-zinc-900 tabular-nums">
+                            {activeReport.solventes}
+                            <span className="text-base font-normal text-zinc-400">
+                              {' '}
+                              / {activeReport.totalIntegrantes}
+                            </span>
+                          </p>
+                          <p className="text-xs text-emerald-700 font-medium mt-0.5 flex items-center gap-1">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            {pctSolvencia}% al día • {activeReport.pendientes}{' '}
+                            pendientes
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="w-full h-2.5 rounded-full bg-zinc-200/80 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[#5b21b6] to-[#9333ea]"
+                          style={{ width: `${pctSolvencia}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Mini Cuadre */}
+                    <div className="space-y-2 text-xs">
+                      <div className="flex items-center justify-between text-zinc-600">
+                        <span>(+) Saldo Inicial + Pagos</span>
+                        <span className="font-semibold text-zinc-900 tabular-nums">
+                          {formatBs(totalFondos)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-zinc-600">
+                        <span>(-) Gastos Ejecutados</span>
+                        <span className="font-semibold text-amber-700 tabular-nums">
+                          {formatBs(activeReport.totalGastosBs)}
+                        </span>
+                      </div>
+                      <div className="pt-2 border-t border-zinc-100 flex items-center justify-between">
+                        <span className="font-semibold text-zinc-900">
+                          (=) Saldo Neto en Caja
+                        </span>
+                        <span className="font-bold text-emerald-700 tabular-nums">
+                          {formatBs(activeReport.saldoRestanteBs)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Tabla vista previa de Pagos */}
+                <PagosTableCard
+                  pagos={activeReport.pagos}
+                  periodoLabel={activeReport.periodo}
+                  tasaUsd={tasaUsd}
+                  scrollMaxHeightClass="max-h-[340px]"
+                  onExpandAll={() => setActiveTab('pagos')}
+                />
+              </div>
+            )}
+
+            {/* =================================================================
+                VISTA 2: INTEGRANTES Y PAGOS
+                ================================================================= */}
+            {activeTab === 'pagos' && (
+              <PagosTableCard
+                pagos={activeReport.pagos}
+                periodoLabel={activeReport.periodo}
+                tasaUsd={tasaUsd}
+                scrollMaxHeightClass="max-h-[620px]"
+              />
+            )}
+
+            {/* =================================================================
+                VISTA 3: RELACIÓN DE GASTOS Y CUADRE DE CAJA
+                ================================================================= */}
+            {activeTab === 'gastos' && (
+              <GastosTableCard report={activeReport} tasaUsd={tasaUsd} />
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Modal para subir archivo Excel */}
+      <ExcelUploadModal
+        isOpen={showUploadModal}
+        onClose={() => setShowUploadModal(false)}
+        onUploaded={(nextStore) => {
+          setStore(nextStore);
+          router.refresh();
+        }}
+      />
+    </div>
+  );
+}

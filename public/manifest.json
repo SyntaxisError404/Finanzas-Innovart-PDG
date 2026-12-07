@@ -1,0 +1,17 @@
+{
+  "name": "INNOVART - Gestión Financiera",
+  "short_name": "INNOVART",
+  "description": "Plataforma para administración financiera y control de aportes y gastos.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080312",
+  "theme_color": "#6838a8",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
