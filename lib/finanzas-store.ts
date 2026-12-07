@@ -1,5 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
+import { BlobAccessError, get, put } from '@vercel/blob';
 import type { FinanzasStore, ReporteFinanciero } from './types';
 import {
   detectTrimestreFromPeriodo,
@@ -8,6 +9,11 @@ import {
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DATA_FILE = path.join(DATA_DIR, 'finanzas.json');
+const BLOB_PATH = 'innovart/finanzas.json';
+
+function isBlobConfigured(): boolean {
+  return Boolean((process.env.BLOB_READ_WRITE_TOKEN || '').trim());
+}
 
 export const DEFAULT_INNOVART_REPORT: ReporteFinanciero = {
   id: 'innovart-sep-dic-2026',
@@ -310,16 +316,13 @@ function normalizeLegacyReport(raw: ReporteFinanciero): ReporteFinanciero {
   };
 }
 
-async function ensureStoreFile(): Promise<FinanzasStore> {
-  await fs.mkdir(DATA_DIR, { recursive: true });
+function parseStorePayload(rawText: string): FinanzasStore | null {
   try {
-    const rawText = await fs.readFile(DATA_FILE, 'utf8');
     const parsed = JSON.parse(rawText) as Partial<FinanzasStore> & {
       activeReportId?: string;
       reports?: ReporteFinanciero[];
     };
 
-    // Formato nuevo
     if (parsed && 'nextPeriod' in parsed && Array.isArray(parsed.history)) {
       const currentReport = parsed.currentReport
         ? normalizeLegacyReport(parsed.currentReport)
@@ -334,27 +337,103 @@ async function ensureStoreFile(): Promise<FinanzasStore> {
       return { currentReport, nextPeriod, history };
     }
 
-    // Migración automática desde el formato anterior { activeReportId, reports }
     if (parsed && Array.isArray(parsed.reports) && parsed.reports.length > 0) {
       const active =
         parsed.reports.find((r) => r.id === parsed.activeReportId) ||
         parsed.reports[0];
       const normalized = normalizeLegacyReport(active);
-      const migrated: FinanzasStore = {
+      return {
         currentReport: normalized,
         nextPeriod: getNextTrimestre(normalized.trimestre, normalized.anio),
         history: [],
       };
-      await writeFinanzasStore(migrated);
-      return migrated;
     }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+async function readLocalStoreFile(): Promise<FinanzasStore> {
+  try {
+    const rawText = await fs.readFile(DATA_FILE, 'utf8');
+    const parsed = parseStorePayload(rawText);
+    if (parsed) return parsed;
   } catch {
     // Archivo no existe o corrupto -> inicializar
   }
 
   const initial = getInitialStore();
-  await fs.writeFile(DATA_FILE, JSON.stringify(initial, null, 2), 'utf8');
+  try {
+    await fs.mkdir(DATA_DIR, { recursive: true });
+    await fs.writeFile(DATA_FILE, JSON.stringify(initial, null, 2), 'utf8');
+  } catch {
+    // Ignorar en entornos serverless de solo lectura
+  }
   return initial;
+}
+
+async function writeToBlob(store: FinanzasStore): Promise<void> {
+  const body = JSON.stringify(store, null, 2);
+  try {
+    await put(BLOB_PATH, body, {
+      access: 'public',
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType: 'application/json',
+      cacheControlMaxAge: 60,
+    });
+  } catch (err) {
+    if (err instanceof BlobAccessError) {
+      await put(BLOB_PATH, body, {
+        access: 'private',
+        addRandomSuffix: false,
+        allowOverwrite: true,
+        contentType: 'application/json',
+        cacheControlMaxAge: 60,
+      });
+      return;
+    }
+    throw err;
+  }
+}
+
+async function readFromBlob(): Promise<FinanzasStore> {
+  try {
+    let result = null;
+    try {
+      result = await get(BLOB_PATH, { access: 'public', useCache: false });
+    } catch (err) {
+      if (err instanceof BlobAccessError) {
+        result = await get(BLOB_PATH, { access: 'private', useCache: false });
+      } else {
+        throw err;
+      }
+    }
+
+    if (result?.stream) {
+      const text = await new Response(result.stream).text();
+      const parsed = parseStorePayload(text);
+      if (parsed) return parsed;
+    }
+  } catch {
+    // Si aún no existe o hubo error transitorio de lectura, inicializar abajo
+  }
+
+  const seed = await readLocalStoreFile();
+  try {
+    await writeToBlob(seed);
+  } catch {
+    // Mantener el seed en respuesta si la escritura falla
+  }
+  return seed;
+}
+
+async function ensureStoreFile(): Promise<FinanzasStore> {
+  if (isBlobConfigured()) {
+    return readFromBlob();
+  }
+  return readLocalStoreFile();
 }
 
 export async function readFinanzasStore(): Promise<FinanzasStore> {
@@ -362,6 +441,10 @@ export async function readFinanzasStore(): Promise<FinanzasStore> {
 }
 
 export async function writeFinanzasStore(store: FinanzasStore): Promise<void> {
+  if (isBlobConfigured()) {
+    await writeToBlob(store);
+    return;
+  }
   await fs.mkdir(DATA_DIR, { recursive: true });
   await fs.writeFile(DATA_FILE, JSON.stringify(store, null, 2), 'utf8');
 }
