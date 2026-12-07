@@ -69,6 +69,11 @@ export default function PagosTableCard({
     [filteredPagos]
   );
 
+  const solventesFiltrados = useMemo(
+    () => filteredPagos.filter((p) => p.estado === 'Pagado').length,
+    [filteredPagos]
+  );
+
   const scrollbarClasses =
     '[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-zinc-200 hover:[&::-webkit-scrollbar-thumb]:bg-zinc-300';
 
@@ -261,6 +266,23 @@ export default function PagosTableCard({
               })
             )}
           </tbody>
+          <tfoot>
+            <tr className="bg-[#f4f0fa]/80 border-t border-purple-200/70 text-xs font-bold text-zinc-900">
+              <td colSpan={5} className="py-3 px-3">
+                TOTAL RECAUDADO POR APORTES ({filteredPagos.length}{' '}
+                {filteredPagos.length === 1 ? 'INTEGRANTE' : 'INTEGRANTES'})
+              </td>
+              <td className="py-3 px-3 text-right tabular-nums">
+                {formatBs(totalFiltradoBs)}
+                <span className="block text-[10px] font-medium text-zinc-500">
+                  {formatUsd(totalFiltradoBs, tasaUsd)}
+                </span>
+              </td>
+              <td className="py-3 px-3 text-center tabular-nums text-purple-800">
+                {solventesFiltrados} / {filteredPagos.length} Pagos
+              </td>
+            </tr>
+          </tfoot>
         </table>
       </div>
     </div>
