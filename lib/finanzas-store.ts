@@ -1,6 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
-import { BlobAccessError, get, put } from '@vercel/blob';
+import { get, put } from '@vercel/blob';
 import type { FinanzasStore, ReporteFinanciero } from './types';
 import {
   detectTrimestreFromPeriodo,
@@ -377,24 +377,20 @@ async function writeToBlob(store: FinanzasStore): Promise<void> {
   const body = JSON.stringify(store, null, 2);
   try {
     await put(BLOB_PATH, body, {
+      access: 'private',
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType: 'application/json',
+      cacheControlMaxAge: 60,
+    });
+  } catch {
+    await put(BLOB_PATH, body, {
       access: 'public',
       addRandomSuffix: false,
       allowOverwrite: true,
       contentType: 'application/json',
       cacheControlMaxAge: 60,
     });
-  } catch (err) {
-    if (err instanceof BlobAccessError) {
-      await put(BLOB_PATH, body, {
-        access: 'private',
-        addRandomSuffix: false,
-        allowOverwrite: true,
-        contentType: 'application/json',
-        cacheControlMaxAge: 60,
-      });
-      return;
-    }
-    throw err;
   }
 }
 
@@ -402,13 +398,9 @@ async function readFromBlob(): Promise<FinanzasStore> {
   try {
     let result = null;
     try {
+      result = await get(BLOB_PATH, { access: 'private', useCache: false });
+    } catch {
       result = await get(BLOB_PATH, { access: 'public', useCache: false });
-    } catch (err) {
-      if (err instanceof BlobAccessError) {
-        result = await get(BLOB_PATH, { access: 'private', useCache: false });
-      } else {
-        throw err;
-      }
     }
 
     if (result?.stream) {
