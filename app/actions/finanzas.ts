@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getAuthenticatedUser } from '@/lib/auth';
+import { inferPaymentDatesFromBcv } from '@/lib/bcv-rate';
 import { parseExcelWorkbookBuffer } from '@/lib/excel-parser';
 import { saveUploadedReport } from '@/lib/finanzas-store';
 import { FinanzasStore } from '@/lib/types';
@@ -42,7 +43,16 @@ export async function uploadExcelReportAction(
   try {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
-    const report = parseExcelWorkbookBuffer(buffer, file.name, user.username);
+    const parsedReport = parseExcelWorkbookBuffer(
+      buffer,
+      file.name,
+      user.username
+    );
+    const pagosConFecha = await inferPaymentDatesFromBcv(parsedReport.pagos);
+    const report = {
+      ...parsedReport,
+      pagos: pagosConFecha,
+    };
     const store = await saveUploadedReport(report);
 
     revalidatePath('/admin');

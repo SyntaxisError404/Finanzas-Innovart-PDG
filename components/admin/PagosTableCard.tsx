@@ -51,11 +51,15 @@ export default function PagosTableCard({
       if (!q) return true;
 
       const fullName = `${p.nombre} ${p.apellido}`.toLowerCase();
+      const formattedFecha = p.fechaPago
+        ? formatFechaDisplay(p.fechaPago).toLowerCase()
+        : '';
       return (
         fullName.includes(q) ||
         p.cedula.toLowerCase().includes(q) ||
         p.correo.toLowerCase().includes(q) ||
-        (p.fechaPago || '').toLowerCase().includes(q)
+        (p.fechaPago || '').toLowerCase().includes(q) ||
+        formattedFecha.includes(q)
       );
     });
   }, [pagos, searchTerm, statusFilter]);
@@ -205,20 +209,35 @@ export default function PagosTableCard({
                         </span>
                       )}
                     </td>
-                    <td className="py-3 px-3 text-zinc-500">
-                      <span className="inline-flex items-center gap-1.5 text-[11px]">
-                        <Calendar className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                        {p.fechaPago
-                          ? formatFechaDisplay(p.fechaPago)
-                          : periodoLabel.split('|')[0]?.trim() || '—'}
-                      </span>
+                    <td className="py-3 px-3 text-zinc-700">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-medium">
+                        <Calendar className="w-3.5 h-3.5 text-[#6838a8] shrink-0" />
+                        <span>
+                          {p.fechaPago
+                            ? formatFechaDisplay(p.fechaPago)
+                            : periodoLabel.split('|')[0]?.trim() || '—'}
+                        </span>
+                      </div>
+                      {p.tasaReferencia && (
+                        <p className="text-[10px] text-zinc-400 pl-5 tabular-nums">
+                          BCV {p.divisaReferencia || 'USD'}:{' '}
+                          {p.tasaReferencia.toLocaleString('es-VE', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </p>
+                      )}
                     </td>
                     <td className="py-3 px-3 text-right">
                       <p className="font-semibold text-zinc-900 tabular-nums">
                         {formatBs(p.montoBs)}
                       </p>
                       <p className="text-[10px] text-zinc-400 tabular-nums">
-                        {formatUsd(p.montoBs, tasaUsd)}
+                        {p.divisaReferencia === 'EUR'
+                          ? '5.00 € BCV'
+                          : p.tasaReferencia
+                          ? '$5.00 BCV'
+                          : formatUsd(p.montoBs, tasaUsd)}
                       </p>
                     </td>
                     <td className="py-3 px-3 text-center">

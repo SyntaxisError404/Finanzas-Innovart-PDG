@@ -10,6 +10,8 @@ export interface PagoIntegrante {
   montoBs: number;
   estado: EstadoPago;
   fechaPago: string | null;
+  tasaReferencia?: number | null;
+  divisaReferencia?: 'USD' | 'EUR' | null;
   calificacion: number | null;
 }
 

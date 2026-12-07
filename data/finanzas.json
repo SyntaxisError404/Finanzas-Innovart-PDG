@@ -26,7 +26,9 @@
           "correo": "toni.osuna27@gmail.com",
           "montoBs": 4440,
           "estado": "Pagado",
-          "fechaPago": null,
+          "fechaPago": "2026-10-28",
+          "tasaReferencia": 888.12,
+          "divisaReferencia": "USD",
           "calificacion": null
         },
         {
@@ -38,7 +40,9 @@
           "correo": "cristhianvillasana0708@gmail.com",
           "montoBs": 4440.59,
           "estado": "Pagado",
-          "fechaPago": null,
+          "fechaPago": "2026-10-28",
+          "tasaReferencia": 888.12,
+          "divisaReferencia": "USD",
           "calificacion": null
         },
         {
@@ -50,7 +54,9 @@
           "correo": "espinoza1212cristian@gmail.com",
           "montoBs": 4396,
           "estado": "Pagado",
-          "fechaPago": null,
+          "fechaPago": "2026-10-15",
+          "tasaReferencia": 879.12,
+          "divisaReferencia": "USD",
           "calificacion": null
         },
         {
@@ -62,7 +68,9 @@
           "correo": "diegoalb.m.p@gmail.com",
           "montoBs": 4416.98,
           "estado": "Pagado",
-          "fechaPago": null,
+          "fechaPago": "2026-10-21",
+          "tasaReferencia": 883.4,
+          "divisaReferencia": "USD",
           "calificacion": null
         },
         {
@@ -74,7 +82,9 @@
           "correo": "enriquesulbarandiego@gmail.com",
           "montoBs": 4989.61,
           "estado": "Pagado",
-          "fechaPago": null,
+          "fechaPago": "2026-11-03",
+          "tasaReferencia": 997.92,
+          "divisaReferencia": "EUR",
           "calificacion": null
         },
         {
@@ -86,7 +96,9 @@
           "correo": "enyerlinglozada26@gmail.com",
           "montoBs": 4423.75,
           "estado": "Pagado",
-          "fechaPago": null,
+          "fechaPago": "2026-10-22",
+          "tasaReferencia": 884.75,
+          "divisaReferencia": "USD",
           "calificacion": null
         },
         {
@@ -98,7 +110,9 @@
           "correo": "fernandabonive@gmail.com",
           "montoBs": 5005.93,
           "estado": "Pagado",
-          "fechaPago": null,
+          "fechaPago": "2026-11-09",
+          "tasaReferencia": 1001.19,
+          "divisaReferencia": "EUR",
           "calificacion": null
         },
         {
@@ -110,7 +124,9 @@
           "correo": "flaviospeziale0503@gmail.com",
           "montoBs": 4396,
           "estado": "Pagado",
-          "fechaPago": null,
+          "fechaPago": "2026-10-15",
+          "tasaReferencia": 879.12,
+          "divisaReferencia": "USD",
           "calificacion": null
         },
         {
@@ -122,7 +138,9 @@
           "correo": "fperezcallama56@gmail.com",
           "montoBs": 4373.66,
           "estado": "Pagado",
-          "fechaPago": null,
+          "fechaPago": "2026-10-08",
+          "tasaReferencia": 874.73,
+          "divisaReferencia": "USD",
           "calificacion": null
         },
         {
@@ -134,7 +152,9 @@
           "correo": "gabrielaauniversity@gmail.com",
           "montoBs": 4450,
           "estado": "Pagado",
-          "fechaPago": null,
+          "fechaPago": "2026-11-02",
+          "tasaReferencia": 889.58,
+          "divisaReferencia": "USD",
           "calificacion": null
         },
         {
@@ -146,7 +166,9 @@
           "correo": "leonardoramos1027@gmail.com",
           "montoBs": 4440.59,
           "estado": "Pagado",
-          "fechaPago": null,
+          "fechaPago": "2026-10-28",
+          "tasaReferencia": 888.12,
+          "divisaReferencia": "USD",
           "calificacion": null
         },
         {
@@ -158,7 +180,9 @@
           "correo": "barrientosmaikel10@gmail.com",
           "montoBs": 4440.59,
           "estado": "Pagado",
-          "fechaPago": null,
+          "fechaPago": "2026-10-28",
+          "tasaReferencia": 888.12,
+          "divisaReferencia": "USD",
           "calificacion": null
         },
         {
@@ -170,7 +194,9 @@
           "correo": "",
           "montoBs": 5058.66,
           "estado": "Pagado",
-          "fechaPago": null,
+          "fechaPago": "2026-11-26",
+          "tasaReferencia": 1011.73,
+          "divisaReferencia": "EUR",
           "calificacion": null
         }
       ],
