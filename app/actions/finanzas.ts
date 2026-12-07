@@ -4,10 +4,15 @@ import { revalidatePath } from 'next/cache';
 import { getAuthenticatedUser } from '@/lib/auth';
 import { inferPaymentDatesFromBcv } from '@/lib/bcv-rate';
 import { parseExcelWorkbookBuffer } from '@/lib/excel-parser';
-import { saveUploadedReport } from '@/lib/finanzas-store';
-import { FinanzasStore } from '@/lib/types';
+import {
+  closeCurrentTrimester,
+  deleteHistoryReport,
+  saveUploadedReport,
+} from '@/lib/finanzas-store';
+import { isValidTrimestre } from '@/lib/trimesters';
+import type { FinanzasStore, PeriodoTrimestre } from '@/lib/types';
 
-export interface UploadExcelResponse {
+export interface FinanzasActionResponse {
   success: boolean;
   store?: FinanzasStore;
   error?: string;
@@ -15,7 +20,7 @@ export interface UploadExcelResponse {
 
 export async function uploadExcelReportAction(
   formData: FormData
-): Promise<UploadExcelResponse> {
+): Promise<FinanzasActionResponse> {
   const user = await getAuthenticatedUser();
   if (!user) {
     return {
@@ -40,13 +45,24 @@ export async function uploadExcelReportAction(
     };
   }
 
+  const rawTrimestre = String(formData.get('trimestre') || '').trim();
+  const rawAnio = Number(formData.get('anio'));
+  const periodOverride: PeriodoTrimestre | undefined =
+    isValidTrimestre(rawTrimestre) &&
+    Number.isFinite(rawAnio) &&
+    rawAnio >= 2020 &&
+    rawAnio <= 2100
+      ? { trimestre: rawTrimestre, anio: rawAnio }
+      : undefined;
+
   try {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
     const parsedReport = parseExcelWorkbookBuffer(
       buffer,
       file.name,
-      user.username
+      user.username,
+      periodOverride
     );
     const pagosConFecha = await inferPaymentDatesFromBcv(parsedReport.pagos);
     const report = {
@@ -64,4 +80,34 @@ export async function uploadExcelReportAction(
         : 'No se pudo procesar el archivo Excel.';
     return { success: false, error: message };
   }
+}
+
+export async function closeTrimesterAction(): Promise<FinanzasActionResponse> {
+  const user = await getAuthenticatedUser();
+  if (!user) {
+    return {
+      success: false,
+      error: 'Sesión expirada. Inicia sesión nuevamente.',
+    };
+  }
+
+  const store = await closeCurrentTrimester(user.username);
+  revalidatePath('/admin');
+  return { success: true, store };
+}
+
+export async function deleteHistoryReportAction(
+  reportId: string
+): Promise<FinanzasActionResponse> {
+  const user = await getAuthenticatedUser();
+  if (!user) {
+    return {
+      success: false,
+      error: 'Sesión no autorizada.',
+    };
+  }
+
+  const store = await deleteHistoryReport(reportId);
+  revalidatePath('/admin');
+  return { success: true, store };
 }

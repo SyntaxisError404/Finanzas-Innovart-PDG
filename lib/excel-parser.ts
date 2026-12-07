@@ -3,8 +3,10 @@ import type {
   EstadoPago,
   GastoOperativo,
   PagoIntegrante,
+  PeriodoTrimestre,
   ReporteFinanciero,
 } from './types';
+import { detectTrimestreFromPeriodo } from './trimesters';
 
 function normalizeText(value: unknown): string {
   return String(value ?? '')
@@ -394,7 +396,8 @@ function parseGastosSheet(sheet: XLSX.WorkSheet | null): {
 export function parseExcelWorkbookBuffer(
   buffer: Buffer,
   fileName: string,
-  uploadedBy: string
+  uploadedBy: string,
+  periodOverride?: PeriodoTrimestre
 ): ReporteFinanciero {
   const workbook = XLSX.read(buffer, { type: 'buffer', cellDates: true });
 
@@ -443,14 +446,27 @@ export function parseExcelWorkbookBuffer(
     .replace(/^-|-$/g, '')
     .slice(0, 40);
 
+  const detected = detectTrimestreFromPeriodo(
+    meta.periodo,
+    periodOverride || { trimestre: 'Septiembre - Diciembre', anio: 2026 }
+  );
+  const finalPeriod = periodOverride || detected;
+  const periodoLabel = `${finalPeriod.trimestre} ${finalPeriod.anio} | Universidad Tecnológica del Centro (UNITEC)`;
+
   return {
     id: `${safeSlug || 'reporte'}-${Date.now()}`,
     nombreArchivo: fileName,
     titulo: meta.titulo,
     subtitulo: meta.subtitulo,
-    periodo: meta.periodo,
+    periodo: meta.periodo.includes(String(finalPeriod.anio))
+      ? meta.periodo
+      : periodoLabel,
+    trimestre: finalPeriod.trimestre,
+    anio: finalPeriod.anio,
     fechaCarga: new Date().toISOString(),
     cargadoPor: uploadedBy,
+    fechaCierre: null,
+    cerradoPor: null,
     saldoInicialBs,
     ingresosPagosBs,
     totalGastosBs,

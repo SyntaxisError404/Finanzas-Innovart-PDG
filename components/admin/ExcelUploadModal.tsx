@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -10,25 +10,49 @@ import {
   X,
 } from 'lucide-react';
 import { uploadExcelReportAction } from '@/app/actions/finanzas';
-import { FinanzasStore } from '@/lib/types';
+import { TRIMESTRES_ORDEN } from '@/lib/trimesters';
+import type {
+  FinanzasStore,
+  PeriodoTrimestre,
+  TrimestreNombre,
+} from '@/lib/types';
 
 interface ExcelUploadModalProps {
   isOpen: boolean;
+  defaultPeriod: PeriodoTrimestre;
+  title?: string;
+  subtitle?: string;
   onClose: () => void;
   onUploaded: (store: FinanzasStore) => void;
 }
 
 export default function ExcelUploadModal({
   isOpen,
+  defaultPeriod,
+  title = 'Cargar archivo Excel al servidor',
+  subtitle = 'Todos los usuarios que entren verán la información actualizada',
   onClose,
   onUploaded,
 }: ExcelUploadModalProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [trimestre, setTrimestre] = useState<TrimestreNombre>(
+    defaultPeriod.trimestre
+  );
+  const [anio, setAnio] = useState<number>(defaultPeriod.anio);
   const [isDragging, setIsDragging] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setTrimestre(defaultPeriod.trimestre);
+      setAnio(defaultPeriod.anio);
+      setErrorMsg(null);
+      setSuccessMsg(null);
+    }
+  }, [isOpen, defaultPeriod.trimestre, defaultPeriod.anio]);
 
   if (!isOpen) return null;
 
@@ -58,6 +82,9 @@ export default function ExcelUploadModal({
     try {
       const formData = new FormData();
       formData.append('file', selectedFile);
+      formData.append('trimestre', trimestre);
+      formData.append('anio', String(anio));
+
       const res = await uploadExcelReportAction(formData);
 
       if (!res.success || !res.store) {
@@ -65,13 +92,15 @@ export default function ExcelUploadModal({
         return;
       }
 
-      setSuccessMsg('Excel cargado y guardado en el servidor para todos.');
+      setSuccessMsg(
+        `Excel cargado para ${trimestre} ${anio} y guardado para todos.`
+      );
       onUploaded(res.store);
       setTimeout(() => {
         setSelectedFile(null);
         setSuccessMsg(null);
         onClose();
-      }, 700);
+      }, 650);
     } catch {
       setErrorMsg('Ocurrió un error al subir el archivo.');
     } finally {
@@ -88,12 +117,8 @@ export default function ExcelUploadModal({
               <FileSpreadsheet className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-zinc-900">
-                Cargar archivo Excel al servidor
-              </h3>
-              <p className="text-[11px] text-zinc-400">
-                Todos los usuarios que entren verán la información actualizada
-              </p>
+              <h3 className="text-sm font-semibold text-zinc-900">{title}</h3>
+              <p className="text-[11px] text-zinc-400">{subtitle}</p>
             </div>
           </div>
 
@@ -107,6 +132,43 @@ export default function ExcelUploadModal({
         </div>
 
         <form onSubmit={handleUpload} className="p-6 space-y-4">
+          {/* Selectores de Trimestre y Año */}
+          <div className="grid grid-cols-3 gap-3">
+            <div className="col-span-2">
+              <label className="block text-[11px] font-semibold text-zinc-600 mb-1">
+                Trimestre académico
+              </label>
+              <select
+                value={trimestre}
+                onChange={(e) =>
+                  setTrimestre(e.target.value as TrimestreNombre)
+                }
+                className="w-full h-9 px-3 rounded-xl bg-[#faf8fd] border border-zinc-200 text-xs font-medium text-zinc-800 focus:outline-none focus:border-purple-500"
+              >
+                {TRIMESTRES_ORDEN.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-zinc-600 mb-1">
+                Año
+              </label>
+              <input
+                type="number"
+                min={2024}
+                max={2099}
+                value={anio}
+                onChange={(e) =>
+                  setAnio(Number(e.target.value) || defaultPeriod.anio)
+                }
+                className="w-full h-9 px-3 rounded-xl bg-[#faf8fd] border border-zinc-200 text-xs font-semibold text-zinc-800 focus:outline-none focus:border-purple-500 tabular-nums"
+              />
+            </div>
+          </div>
+
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -120,7 +182,7 @@ export default function ExcelUploadModal({
               handleFileChange(file);
             }}
             onClick={() => inputRef.current?.click()}
-            className={`border-2 border-dashed rounded-2xl p-7 text-center transition cursor-pointer ${
+            className={`border-2 border-dashed rounded-2xl p-6 text-center transition cursor-pointer ${
               isDragging
                 ? 'border-purple-500 bg-purple-50/70'
                 : 'border-zinc-200 hover:border-purple-400 hover:bg-[#faf8fd]'
@@ -134,7 +196,7 @@ export default function ExcelUploadModal({
               onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
             />
 
-            <div className="w-12 h-12 rounded-2xl bg-purple-100/80 text-[#6838a8] flex items-center justify-center mx-auto mb-3">
+            <div className="w-11 h-11 rounded-2xl bg-purple-100/80 text-[#6838a8] flex items-center justify-center mx-auto mb-2.5">
               <Upload className="w-5 h-5" />
             </div>
 
@@ -154,24 +216,26 @@ export default function ExcelUploadModal({
                   Arrastra tu archivo Excel aquí o haz clic para seleccionarlo
                 </p>
                 <p className="text-xs text-zinc-400 mt-1">
-                  Formatos aceptados: <span className="font-medium">.xlsx</span>,{' '}
+                  Formatos aceptados:{' '}
+                  <span className="font-medium">.xlsx</span>,{' '}
                   <span className="font-medium">.xls</span>
                 </p>
               </div>
             )}
           </div>
 
-          <div className="rounded-2xl bg-[#faf8fd] border border-zinc-200/70 p-3.5 text-[11px] text-zinc-600 space-y-1">
+          <div className="rounded-2xl bg-[#faf8fd] border border-zinc-200/70 p-3 text-[11px] text-zinc-600 space-y-1">
             <p className="font-semibold text-zinc-800">
               Hojas reconocidas automáticamente:
             </p>
             <p>
               • <strong>Relación de Pagos:</strong> C.I., Nombre, Apellido,
-              Correo, Monto (Bs.), Estado y Fecha (opcional).
+              Correo, Monto (Bs.), Estado y Fecha (si no trae fecha, se calcula
+              con la tasa BCV).
             </p>
             <p>
-              • <strong>Relación de Gastos:</strong> Saldo inicial, Concepto /
-              Descripción, Monto (Bs.), % del Total y Fecha (opcional).
+              • <strong>Relación de Gastos:</strong> Saldo inicial, Concepto,
+              Monto (Bs.) y % del Total.
             </p>
           </div>
 

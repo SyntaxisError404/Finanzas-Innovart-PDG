@@ -1,5 +1,15 @@
 export type EstadoPago = 'Pagado' | 'Pendiente';
 
+export type TrimestreNombre =
+  | 'Enero - Abril'
+  | 'Abril - Julio'
+  | 'Septiembre - Diciembre';
+
+export interface PeriodoTrimestre {
+  trimestre: TrimestreNombre;
+  anio: number;
+}
+
 export interface PagoIntegrante {
   id: string;
   numero: number;
@@ -30,8 +40,12 @@ export interface ReporteFinanciero {
   titulo: string;
   subtitulo: string;
   periodo: string;
+  trimestre: TrimestreNombre;
+  anio: number;
   fechaCarga: string;
   cargadoPor: string;
+  fechaCierre?: string | null;
+  cerradoPor?: string | null;
   saldoInicialBs: number;
   ingresosPagosBs: number;
   totalGastosBs: number;
@@ -44,6 +58,7 @@ export interface ReporteFinanciero {
 }
 
 export interface FinanzasStore {
-  activeReportId: string;
-  reports: ReporteFinanciero[];
+  currentReport: ReporteFinanciero | null;
+  nextPeriod: PeriodoTrimestre;
+  history: ReporteFinanciero[];
 }

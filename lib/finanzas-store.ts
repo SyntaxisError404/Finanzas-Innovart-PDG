@@ -1,6 +1,10 @@
 import fs from 'fs/promises';
 import path from 'path';
 import type { FinanzasStore, ReporteFinanciero } from './types';
+import {
+  detectTrimestreFromPeriodo,
+  getNextTrimestre,
+} from './trimesters';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DATA_FILE = path.join(DATA_DIR, 'finanzas.json');
@@ -9,10 +13,16 @@ export const DEFAULT_INNOVART_REPORT: ReporteFinanciero = {
   id: 'innovart-sep-dic-2026',
   nombreArchivo: 'Relacion_Pagos_Gastos_INNOVART_2026.xlsx',
   titulo: 'PROYECTO INNOVART — GESTIÓN FINANCIERA',
-  subtitulo: 'Relación de aportes de integrantes, gastos operativos y control de caja',
-  periodo: 'Septiembre – Diciembre 2026 | Universidad Tecnológica del Centro (UNITEC)',
+  subtitulo:
+    'Relación de aportes de integrantes, gastos operativos y control de caja',
+  periodo:
+    'Septiembre – Diciembre 2026 | Universidad Tecnológica del Centro (UNITEC)',
+  trimestre: 'Septiembre - Diciembre',
+  anio: 2026,
   fechaCarga: '2026-12-06T23:00:00.000Z',
   cargadoPor: 'Sistema (Excel Base)',
+  fechaCierre: null,
+  cerradoPor: null,
   saldoInicialBs: 21233.84,
   ingresosPagosBs: 59272.36,
   totalGastosBs: 65770.37,
@@ -282,33 +292,64 @@ export const DEFAULT_INNOVART_REPORT: ReporteFinanciero = {
 
 function getInitialStore(): FinanzasStore {
   return {
-    activeReportId: DEFAULT_INNOVART_REPORT.id,
-    reports: [DEFAULT_INNOVART_REPORT],
+    currentReport: DEFAULT_INNOVART_REPORT,
+    nextPeriod: getNextTrimestre(
+      DEFAULT_INNOVART_REPORT.trimestre,
+      DEFAULT_INNOVART_REPORT.anio
+    ),
+    history: [],
+  };
+}
+
+function normalizeLegacyReport(raw: ReporteFinanciero): ReporteFinanciero {
+  const detected = detectTrimestreFromPeriodo(raw.periodo || '');
+  return {
+    ...raw,
+    trimestre: raw.trimestre || detected.trimestre,
+    anio: Number.isFinite(raw.anio) ? raw.anio : detected.anio,
   };
 }
 
 async function ensureStoreFile(): Promise<FinanzasStore> {
   await fs.mkdir(DATA_DIR, { recursive: true });
   try {
-    const raw = await fs.readFile(DATA_FILE, 'utf8');
-    const parsed = JSON.parse(raw) as FinanzasStore;
-    if (
-      parsed &&
-      Array.isArray(parsed.reports) &&
-      parsed.reports.length > 0
-    ) {
-      const hasActive = parsed.reports.some(
-        (r) => r.id === parsed.activeReportId
-      );
-      return {
-        activeReportId: hasActive
-          ? parsed.activeReportId
-          : parsed.reports[0].id,
-        reports: parsed.reports,
+    const rawText = await fs.readFile(DATA_FILE, 'utf8');
+    const parsed = JSON.parse(rawText) as Partial<FinanzasStore> & {
+      activeReportId?: string;
+      reports?: ReporteFinanciero[];
+    };
+
+    // Formato nuevo
+    if (parsed && 'nextPeriod' in parsed && Array.isArray(parsed.history)) {
+      const currentReport = parsed.currentReport
+        ? normalizeLegacyReport(parsed.currentReport)
+        : null;
+      const history = parsed.history.map(normalizeLegacyReport);
+      const nextPeriod =
+        parsed.nextPeriod ||
+        (currentReport
+          ? getNextTrimestre(currentReport.trimestre, currentReport.anio)
+          : { trimestre: 'Enero - Abril', anio: 2027 });
+
+      return { currentReport, nextPeriod, history };
+    }
+
+    // Migración automática desde el formato anterior { activeReportId, reports }
+    if (parsed && Array.isArray(parsed.reports) && parsed.reports.length > 0) {
+      const active =
+        parsed.reports.find((r) => r.id === parsed.activeReportId) ||
+        parsed.reports[0];
+      const normalized = normalizeLegacyReport(active);
+      const migrated: FinanzasStore = {
+        currentReport: normalized,
+        nextPeriod: getNextTrimestre(normalized.trimestre, normalized.anio),
+        history: [],
       };
+      await writeFinanzasStore(migrated);
+      return migrated;
     }
   } catch {
-    // Archivo aún no existe o inválido: inicializar con el reporte base
+    // Archivo no existe o corrupto -> inicializar
   }
 
   const initial = getInitialStore();
@@ -328,9 +369,56 @@ export async function writeFinanzasStore(store: FinanzasStore): Promise<void> {
 export async function saveUploadedReport(
   report: ReporteFinanciero
 ): Promise<FinanzasStore> {
+  const store = await ensureStoreFile();
   const nextStore: FinanzasStore = {
-    activeReportId: report.id,
-    reports: [report],
+    currentReport: report,
+    nextPeriod: getNextTrimestre(report.trimestre, report.anio),
+    history: store.history,
+  };
+  await writeFinanzasStore(nextStore);
+  return nextStore;
+}
+
+export async function closeCurrentTrimester(
+  closedBy: string
+): Promise<FinanzasStore> {
+  const store = await ensureStoreFile();
+  if (!store.currentReport) {
+    return store;
+  }
+
+  const closedReport: ReporteFinanciero = {
+    ...store.currentReport,
+    fechaCierre: new Date().toISOString(),
+    cerradoPor: closedBy,
+  };
+
+  // Si ya existía el mismo trimestre+año en historial, reemplazarlo limpiamente
+  const remainingHistory = store.history.filter(
+    (item) =>
+      !(
+        item.trimestre === closedReport.trimestre &&
+        item.anio === closedReport.anio
+      )
+  );
+
+  const nextStore: FinanzasStore = {
+    currentReport: null,
+    nextPeriod: getNextTrimestre(closedReport.trimestre, closedReport.anio),
+    history: [closedReport, ...remainingHistory],
+  };
+
+  await writeFinanzasStore(nextStore);
+  return nextStore;
+}
+
+export async function deleteHistoryReport(
+  reportId: string
+): Promise<FinanzasStore> {
+  const store = await ensureStoreFile();
+  const nextStore: FinanzasStore = {
+    ...store,
+    history: store.history.filter((r) => r.id !== reportId),
   };
   await writeFinanzasStore(nextStore);
   return nextStore;

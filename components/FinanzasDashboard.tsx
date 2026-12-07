@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  Archive,
+  ArrowLeft,
   ArrowUpRight,
   Calendar,
   Check,
@@ -10,6 +12,8 @@ import {
   DollarSign,
   Download,
   Edit2,
+  FileSpreadsheet,
+  FolderArchive,
   LayoutGrid,
   LogOut,
   PiggyBank,
@@ -22,7 +26,8 @@ import {
   X,
 } from 'lucide-react';
 import { logoutAction } from '@/app/actions/auth';
-import { FinanzasStore, ReporteFinanciero } from '@/lib/types';
+import { deleteHistoryReportAction } from '@/app/actions/finanzas';
+import type { FinanzasStore, ReporteFinanciero } from '@/lib/types';
 import {
   buildFinanzasCsv,
   formatBs,
@@ -32,6 +37,8 @@ import GastosChartCard from './admin/GastosChartCard';
 import PagosTableCard from './admin/PagosTableCard';
 import GastosTableCard from './admin/GastosTableCard';
 import ExcelUploadModal from './admin/ExcelUploadModal';
+import CloseTrimesterModal from './admin/CloseTrimesterModal';
+import HistorialFoldersView from './admin/HistorialFoldersView';
 
 interface FinanzasDashboardProps {
   initialStore: FinanzasStore;
@@ -40,7 +47,7 @@ interface FinanzasDashboardProps {
   currentUsername?: string;
 }
 
-type DashboardTab = 'resumen' | 'pagos' | 'gastos';
+type DashboardTab = 'resumen' | 'pagos' | 'gastos' | 'historial';
 
 const TASA_STORAGE_KEY = 'innovart_finanzas_tasa_manual';
 
@@ -53,7 +60,9 @@ export default function FinanzasDashboard({
   const router = useRouter();
   const [store, setStore] = useState<FinanzasStore>(initialStore);
   const [activeTab, setActiveTab] = useState<DashboardTab>('resumen');
+  const [viewingHistoryId, setViewingHistoryId] = useState<string | null>(null);
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [showCloseModal, setShowCloseModal] = useState(false);
 
   // Tasa Bs / USD editable en vivo
   const [tasaUsd, setTasaUsd] = useState<number>(
@@ -83,9 +92,13 @@ export default function FinanzasDashboard({
     }
   }, []);
 
-  const activeReport: ReporteFinanciero =
-    store.reports.find((r) => r.id === store.activeReportId) ||
-    store.reports[0];
+  const inspectedHistoryReport: ReporteFinanciero | null = viewingHistoryId
+    ? store.history.find((h) => h.id === viewingHistoryId) || null
+    : null;
+
+  const isViewingHistory = Boolean(inspectedHistoryReport);
+  const activeReport: ReporteFinanciero | null =
+    inspectedHistoryReport || store.currentReport;
 
   const handleResetBcvTasa = () => {
     setTasaUsd(tasaUsdInicial > 0 ? tasaUsdInicial : 50);
@@ -113,6 +126,7 @@ export default function FinanzasDashboard({
   };
 
   const handleExportCsv = () => {
+    if (!activeReport) return;
     const csv = buildFinanzasCsv(activeReport, tasaUsd);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -120,7 +134,7 @@ export default function FinanzasDashboard({
     link.href = url;
     link.setAttribute(
       'download',
-      `innovart-finanzas-${new Date().toISOString().slice(0, 10)}.csv`
+      `innovart-${activeReport.trimestre.replace(/\s+/g, '-').toLowerCase()}-${activeReport.anio}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -128,18 +142,30 @@ export default function FinanzasDashboard({
     URL.revokeObjectURL(url);
   };
 
-  const totalFondos =
-    activeReport.saldoInicialBs + activeReport.ingresosPagosBs;
+  const handleDeleteHistory = async (reportId: string) => {
+    const res = await deleteHistoryReportAction(reportId);
+    if (res.success && res.store) {
+      setStore(res.store);
+      if (viewingHistoryId === reportId) {
+        setViewingHistoryId(null);
+      }
+      router.refresh();
+    }
+  };
+
+  const totalFondos = activeReport
+    ? activeReport.saldoInicialBs + activeReport.ingresosPagosBs
+    : 0;
   const pctEjecutado =
-    totalFondos > 0
+    activeReport && totalFondos > 0
       ? Math.round((activeReport.totalGastosBs / totalFondos) * 1000) / 10
       : 0;
   const pctRestante =
-    totalFondos > 0
+    activeReport && totalFondos > 0
       ? Math.round((activeReport.saldoRestanteBs / totalFondos) * 1000) / 10
       : 0;
   const pctSolvencia =
-    activeReport.totalIntegrantes > 0
+    activeReport && activeReport.totalIntegrantes > 0
       ? Math.round(
           (activeReport.solventes / activeReport.totalIntegrantes) * 100
         )
@@ -149,6 +175,7 @@ export default function FinanzasDashboard({
     id: DashboardTab;
     label: string;
     icon: React.ReactNode;
+    badge?: number;
   }[] = [
     {
       id: 'resumen',
@@ -157,7 +184,20 @@ export default function FinanzasDashboard({
     },
     { id: 'pagos', label: 'Pagos', icon: <Users className="w-4 h-4" /> },
     { id: 'gastos', label: 'Gastos', icon: <Receipt className="w-4 h-4" /> },
+    {
+      id: 'historial',
+      label: 'Historial',
+      icon: <FolderArchive className="w-4 h-4" />,
+      badge: store.history.length > 0 ? store.history.length : undefined,
+    },
   ];
+
+  const defaultUploadPeriod = store.currentReport
+    ? {
+        trimestre: store.currentReport.trimestre,
+        anio: store.currentReport.anio,
+      }
+    : store.nextPeriod;
 
   return (
     <div className="min-h-screen bg-[#f2f4f6] text-zinc-900 font-sans antialiased p-2 sm:p-4 lg:p-6">
@@ -192,13 +232,18 @@ export default function FinanzasDashboard({
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
+                  className={`px-4 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${
                     isActive
                       ? 'bg-white text-zinc-900 shadow-2xs font-semibold'
                       : 'text-zinc-500 hover:text-zinc-900'
                   }`}
                 >
-                  {item.label}
+                  <span>{item.label}</span>
+                  {item.badge !== undefined && (
+                    <span className="px-1.5 py-0.2 rounded-full bg-purple-100 text-[#6838a8] text-[10px] font-bold tabular-nums">
+                      {item.badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -206,23 +251,27 @@ export default function FinanzasDashboard({
 
           {/* Controles derechos */}
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <button
-              type="button"
-              onClick={() => setShowUploadModal(true)}
-              className="h-9 px-3.5 rounded-full bg-[#6838a8] hover:bg-[#572c91] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition shadow-xs cursor-pointer"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Cargar Excel</span>
-            </button>
+            {!isViewingHistory && (
+              <button
+                type="button"
+                onClick={() => setShowUploadModal(true)}
+                className="h-9 px-3.5 rounded-full bg-[#6838a8] hover:bg-[#572c91] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition shadow-xs cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Cargar Excel</span>
+              </button>
+            )}
 
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              title="Descargar reporte CSV"
-              className="w-9 h-9 rounded-full bg-zinc-100/80 hover:bg-zinc-200/70 text-zinc-600 flex items-center justify-center transition cursor-pointer"
-            >
-              <Download className="w-4 h-4" />
-            </button>
+            {activeReport && (
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                title="Descargar reporte CSV"
+                className="w-9 h-9 rounded-full bg-zinc-100/80 hover:bg-zinc-200/70 text-zinc-600 flex items-center justify-center transition cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+              </button>
+            )}
 
             <form action={logoutAction}>
               <button
@@ -303,14 +352,16 @@ export default function FinanzasDashboard({
               >
                 <DollarSign className="w-4 h-4" />
               </button>
-              <button
-                type="button"
-                onClick={handleExportCsv}
-                title="Descargar reporte CSV"
-                className="w-9 h-9 rounded-full flex items-center justify-center text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 transition cursor-pointer"
-              >
-                <Download className="w-4 h-4" />
-              </button>
+              {activeReport && (
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  title="Descargar reporte CSV"
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 transition cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                </button>
+              )}
             </div>
 
             <div className="bg-white border border-zinc-200/70 rounded-full p-1.5 shadow-2xs flex flex-col gap-1.5">
@@ -328,7 +379,31 @@ export default function FinanzasDashboard({
 
           {/* Contenido Principal */}
           <div className="flex-1 min-w-0 space-y-5">
-            {/* Fila de Saludo, Período y Tasa USD */}
+            {/* Banner cuando se inspecciona un trimestre archivado */}
+            {isViewingHistory && activeReport && (
+              <div className="rounded-2xl bg-[#f4f0fa] border border-purple-300/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 text-xs">
+                  <Archive className="w-4 h-4 text-[#6838a8] shrink-0" />
+                  <span className="text-zinc-700">
+                    Viendo trimestre archivado:{' '}
+                    <strong className="text-zinc-900">
+                      {activeReport.trimestre} {activeReport.anio}
+                    </strong>{' '}
+                    (Solo lectura)
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setViewingHistoryId(null)}
+                  className="h-8 px-3.5 rounded-full bg-[#6838a8] hover:bg-[#572c91] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Volver al trimestre actual</span>
+                </button>
+              </div>
+            )}
+
+            {/* Fila de Saludo, Período, Tasa BCV y Botón Terminar Trimestre */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h1 className="text-2xl sm:text-[28px] font-semibold text-zinc-900 tracking-tight leading-tight">
@@ -340,12 +415,27 @@ export default function FinanzasDashboard({
                 <div className="flex flex-wrap items-center gap-2 mt-1">
                   <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500">
                     <Calendar className="w-3.5 h-3.5 text-[#6838a8]" />
-                    <span>{activeReport.periodo}</span>
+                    <span>
+                      {activeReport
+                        ? activeReport.periodo
+                        : `Próximo trimestre: ${store.nextPeriod.trimestre} ${store.nextPeriod.anio}`}
+                    </span>
                   </span>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {/* Botón Terminar Trimestre (solo en trimestre activo) */}
+                {!isViewingHistory && store.currentReport && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCloseModal(true)}
+                    className="h-9 px-3.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-300/80 text-amber-900 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+                  >
+                    <Archive className="w-3.5 h-3.5 text-amber-700" />
+                    <span>Terminar Trimestre</span>
+                  </button>
+                )}
 
                 {editingTasa ? (
                   <form
@@ -414,15 +504,73 @@ export default function FinanzasDashboard({
             </div>
 
             {/* =================================================================
+                VISTA HISTORIAL (CARPETAS POR AÑO)
+                ================================================================= */}
+            {activeTab === 'historial' && (
+              <HistorialFoldersView
+                history={store.history}
+                tasaUsd={tasaUsd}
+                onInspectReport={(reportId) => {
+                  setViewingHistoryId(reportId);
+                  setActiveTab('resumen');
+                }}
+                onDeleteReport={handleDeleteHistory}
+              />
+            )}
+
+            {/* =================================================================
+                ESTADO VACÍO CUANDO SE CERRÓ EL TRIMESTRE Y FALTA SUBIR EL NUEVO EXCEL
+                ================================================================= */}
+            {activeTab !== 'historial' && !activeReport && (
+              <div className="bg-white rounded-[28px] p-8 sm:p-12 border border-zinc-200/80 shadow-[0_2px_10px_-3px_rgba(0,0,0,0.03)] text-center space-y-4">
+                <div className="w-14 h-14 rounded-2xl bg-purple-50 text-[#6838a8] flex items-center justify-center mx-auto">
+                  <FileSpreadsheet className="w-7 h-7" />
+                </div>
+                <div className="space-y-1.5 max-w-md mx-auto">
+                  <h2 className="text-lg font-bold text-zinc-900">
+                    Trimestre listo: {store.nextPeriod.trimestre}{' '}
+                    {store.nextPeriod.anio}
+                  </h2>
+                  <p className="text-xs text-zinc-500">
+                    El trimestre anterior fue cerrado y guardado en el{' '}
+                    <strong>Historial</strong>. Sube el archivo Excel de este
+                    nuevo período para visualizar los aportes, pagos y gastos.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowUploadModal(true)}
+                    className="h-10 px-5 rounded-full bg-[#6838a8] hover:bg-[#572c91] text-white text-xs font-semibold inline-flex items-center gap-2 shadow-sm transition cursor-pointer"
+                  >
+                    <Upload className="w-4 h-4" />
+                    <span>
+                      Subir Excel ({store.nextPeriod.trimestre}{' '}
+                      {store.nextPeriod.anio})
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('historial')}
+                    className="h-10 px-4 rounded-full border border-zinc-200 hover:bg-zinc-50 text-zinc-700 text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer"
+                  >
+                    <FolderArchive className="w-4 h-4 text-[#6838a8]" />
+                    <span>Ver Historial</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* =================================================================
                 VISTA 1: RESUMEN GENERAL
                 ================================================================= */}
-            {activeTab === 'resumen' && (
+            {activeTab === 'resumen' && activeReport && (
               <div className="space-y-5">
                 {/* 4 Tarjetas KPI */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                   {/* KPI 1: Tarjeta Contactless RECAUDACIÓN BCV */}
                   <div className="relative overflow-hidden rounded-[24px] p-5 bg-gradient-to-br from-[#6d28d9] via-[#5e27a8] to-[#3f187d] text-white shadow-[0_14px_34px_-12px_rgba(104,56,168,0.55)] flex flex-col justify-between">
-                    {/* Círculo translúcido decorativo arriba a la derecha */}
                     <div
                       aria-hidden="true"
                       className="pointer-events-none absolute -top-7 -right-7 w-28 h-28 rounded-full bg-white/10"
@@ -629,7 +777,7 @@ export default function FinanzasDashboard({
             {/* =================================================================
                 VISTA 2: INTEGRANTES Y PAGOS
                 ================================================================= */}
-            {activeTab === 'pagos' && (
+            {activeTab === 'pagos' && activeReport && (
               <PagosTableCard
                 pagos={activeReport.pagos}
                 periodoLabel={activeReport.periodo}
@@ -641,19 +789,34 @@ export default function FinanzasDashboard({
             {/* =================================================================
                 VISTA 3: RELACIÓN DE GASTOS Y CUADRE DE CAJA
                 ================================================================= */}
-            {activeTab === 'gastos' && (
+            {activeTab === 'gastos' && activeReport && (
               <GastosTableCard report={activeReport} tasaUsd={tasaUsd} />
             )}
           </div>
         </div>
       </div>
 
-      {/* Modal para subir archivo Excel */}
+      {/* Modal para subir/actualizar archivo Excel */}
       <ExcelUploadModal
         isOpen={showUploadModal}
+        defaultPeriod={defaultUploadPeriod}
         onClose={() => setShowUploadModal(false)}
         onUploaded={(nextStore) => {
           setStore(nextStore);
+          setViewingHistoryId(null);
+          router.refresh();
+        }}
+      />
+
+      {/* Modal para Terminar Trimestre y pedir el Excel siguiente */}
+      <CloseTrimesterModal
+        isOpen={showCloseModal}
+        currentReport={store.currentReport}
+        tasaUsd={tasaUsd}
+        onClose={() => setShowCloseModal(false)}
+        onStoreUpdated={(nextStore) => {
+          setStore(nextStore);
+          setViewingHistoryId(null);
           router.refresh();
         }}
       />
