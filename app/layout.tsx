@@ -6,6 +6,11 @@ export const metadata: Metadata = {
   title: 'INNOVART - Gestión Financiera',
   description: 'Plataforma para administración financiera y verificación de pagos.',
   manifest: '/manifest.json',
+  icons: {
+    icon: '/logo.png',
+    shortcut: '/logo.png',
+    apple: '/logo.png',
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
