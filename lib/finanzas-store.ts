@@ -12,7 +12,12 @@ const DATA_FILE = path.join(DATA_DIR, 'finanzas.json');
 const BLOB_PATH = 'innovart/finanzas.json';
 
 function isBlobConfigured(): boolean {
-  return Boolean((process.env.BLOB_READ_WRITE_TOKEN || '').trim());
+  const hasReadWrite = Boolean((process.env.BLOB_READ_WRITE_TOKEN || '').trim());
+  const hasOidcStore = Boolean(
+    (process.env.BLOB_STORE_ID || '').trim() &&
+      (process.env.VERCEL || process.env.VERCEL_OIDC_TOKEN)
+  );
+  return hasReadWrite || hasOidcStore;
 }
 
 export const DEFAULT_INNOVART_REPORT: ReporteFinanciero = {
