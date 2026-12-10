@@ -23,12 +23,11 @@ import type {
   ReporteFinanciero,
   TrimestreNombre,
 } from '@/lib/types';
-import { formatBs, formatUsd } from './formatters';
+import { formatBs } from './formatters';
 
 interface HistorialFoldersViewProps {
   store: FinanzasStore;
   viewingReportId: string | null;
-  tasaUsd: number;
   onInspectReport: (reportId: string, isCurrent: boolean) => void;
   onOpenCloseModal: () => void;
   onOpenUploadForPeriod: (period: PeriodoTrimestre) => void;
@@ -44,7 +43,6 @@ const TRIMESTRE_SHORT_LABELS: Record<TrimestreNombre, string> = {
 export default function HistorialFoldersView({
   store,
   viewingReportId,
-  tasaUsd,
   onInspectReport,
   onOpenCloseModal,
   onOpenUploadForPeriod,
@@ -287,9 +285,6 @@ export default function HistorialFoldersView({
             <span className="text-sm font-bold text-purple-700 tabular-nums">
               {formatBs(report.ingresosPagosBs)}
             </span>
-            <span className="text-[10px] text-zinc-400 tabular-nums block">
-              {formatUsd(report.ingresosPagosBs, tasaUsd)}
-            </span>
           </div>
 
           <div>
@@ -298,9 +293,6 @@ export default function HistorialFoldersView({
             </span>
             <span className="text-sm font-bold text-rose-600 tabular-nums">
               {formatBs(report.totalGastosBs)}
-            </span>
-            <span className="text-[10px] text-zinc-400 tabular-nums block">
-              {formatUsd(report.totalGastosBs, tasaUsd)}
             </span>
           </div>
 
@@ -322,9 +314,6 @@ export default function HistorialFoldersView({
             </span>
             <span className="text-sm font-bold text-emerald-700 tabular-nums">
               {formatBs(report.saldoRestanteBs)}
-            </span>
-            <span className="text-[10px] text-zinc-400 tabular-nums block">
-              {formatUsd(report.saldoRestanteBs, tasaUsd)}
             </span>
           </div>
         </div>

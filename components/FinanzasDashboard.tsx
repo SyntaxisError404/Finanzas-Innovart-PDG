@@ -7,10 +7,8 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Calendar,
-  Check,
   CheckCircle2,
   Download,
-  Edit2,
   FileSpreadsheet,
   FolderArchive,
   LayoutGrid,
@@ -22,7 +20,6 @@ import {
   Users,
   Wallet,
   Wifi,
-  X,
 } from 'lucide-react';
 import { logoutAction } from '@/app/actions/auth';
 import type {
@@ -30,11 +27,7 @@ import type {
   PeriodoTrimestre,
   ReporteFinanciero,
 } from '@/lib/types';
-import {
-  buildFinanzasCsv,
-  formatBs,
-  formatUsd,
-} from './admin/formatters';
+import { buildFinanzasCsv, formatBs } from './admin/formatters';
 import GastosChartCard from './admin/GastosChartCard';
 import PagosTableCard from './admin/PagosTableCard';
 import GastosTableCard from './admin/GastosTableCard';
@@ -44,19 +37,13 @@ import HistorialFoldersView from './admin/HistorialFoldersView';
 
 interface FinanzasDashboardProps {
   initialStore: FinanzasStore;
-  tasaUsdInicial?: number;
-  isBcvLive?: boolean;
   currentUsername?: string;
 }
 
 type DashboardTab = 'resumen' | 'pagos' | 'gastos' | 'historial';
 
-const TASA_STORAGE_KEY = 'innovart_finanzas_tasa_manual';
-
 export default function FinanzasDashboard({
   initialStore,
-  tasaUsdInicial = 50,
-  isBcvLive = false,
   currentUsername = 'Admin',
 }: FinanzasDashboardProps) {
   const router = useRouter();
@@ -68,33 +55,9 @@ export default function FinanzasDashboard({
     useState<PeriodoTrimestre | null>(null);
   const [showCloseModal, setShowCloseModal] = useState(false);
 
-  // Tasa Bs / USD editable en vivo
-  const [tasaUsd, setTasaUsd] = useState<number>(
-    tasaUsdInicial > 0 ? tasaUsdInicial : 50
-  );
-  const [editingTasa, setEditingTasa] = useState(false);
-  const [tasaDraft, setTasaDraft] = useState(
-    String(tasaUsdInicial > 0 ? tasaUsdInicial : 50)
-  );
-
   useEffect(() => {
     setStore(initialStore);
   }, [initialStore]);
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(TASA_STORAGE_KEY);
-      if (saved) {
-        const parsed = parseFloat(saved);
-        if (!Number.isNaN(parsed) && parsed > 0) {
-          setTasaUsd(parsed);
-          setTasaDraft(String(parsed));
-        }
-      }
-    } catch {
-      // Ignorar si almacenamiento está bloqueado
-    }
-  }, []);
 
   const inspectedHistoryReport: ReporteFinanciero | null = viewingHistoryId
     ? store.history.find((h) => h.id === viewingHistoryId) || null
@@ -104,34 +67,9 @@ export default function FinanzasDashboard({
   const activeReport: ReporteFinanciero | null =
     inspectedHistoryReport || store.currentReport;
 
-  const handleResetBcvTasa = () => {
-    setTasaUsd(tasaUsdInicial > 0 ? tasaUsdInicial : 50);
-    setTasaDraft(String(tasaUsdInicial > 0 ? tasaUsdInicial : 50));
-    try {
-      window.localStorage.removeItem(TASA_STORAGE_KEY);
-    } catch {
-      // Ignorar
-    }
-    setEditingTasa(false);
-  };
-
-  const handleSaveTasa = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const parsed = parseFloat(tasaDraft);
-    if (!Number.isNaN(parsed) && parsed > 0) {
-      setTasaUsd(parsed);
-      try {
-        window.localStorage.setItem(TASA_STORAGE_KEY, String(parsed));
-      } catch {
-        // Ignorar
-      }
-    }
-    setEditingTasa(false);
-  };
-
   const handleExportCsv = () => {
     if (!activeReport) return;
-    const csv = buildFinanzasCsv(activeReport, tasaUsd);
+    const csv = buildFinanzasCsv(activeReport);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -371,70 +309,6 @@ export default function FinanzasDashboard({
                     <span>Terminar Trimestre</span>
                   </button>
                 )}
-
-                {editingTasa ? (
-                  <form
-                    onSubmit={handleSaveTasa}
-                    className="inline-flex items-center gap-1.5 bg-white border border-purple-500 rounded-full px-3 py-1 shadow-xs"
-                  >
-                    <span className="text-[11px] font-medium text-zinc-500">
-                      Bs/$:
-                    </span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0.01"
-                      value={tasaDraft}
-                      onChange={(e) => setTasaDraft(e.target.value)}
-                      className="w-16 text-xs font-semibold text-zinc-900 bg-transparent focus:outline-none tabular-nums"
-                      autoFocus
-                    />
-                    <button
-                      type="submit"
-                      className="w-6 h-6 rounded-full bg-[#6838a8] text-white flex items-center justify-center cursor-pointer"
-                    >
-                      <Check className="w-3 h-3" />
-                    </button>
-                    {isBcvLive && (
-                      <button
-                        type="button"
-                        onClick={handleResetBcvTasa}
-                        title="Usar tasa oficial BCV"
-                        className="px-2 h-6 rounded-full bg-purple-50 text-[#6838a8] text-[10px] font-semibold hover:bg-purple-100 transition cursor-pointer"
-                      >
-                        BCV
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setEditingTasa(false)}
-                      className="w-6 h-6 rounded-full bg-zinc-100 text-zinc-500 flex items-center justify-center cursor-pointer"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </form>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTasaDraft(String(tasaUsd));
-                      setEditingTasa(true);
-                    }}
-                    className="h-9 px-3.5 rounded-full bg-white border border-zinc-200/80 hover:border-purple-300 text-xs font-medium text-zinc-700 inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
-                  >
-                    <span className="text-zinc-400">
-                      {isBcvLive ? 'BCV:' : 'Tasa:'}
-                    </span>
-                    <span className="font-semibold text-zinc-900 tabular-nums">
-                      {tasaUsd.toLocaleString('es-VE', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}{' '}
-                      Bs/$
-                    </span>
-                    <Edit2 className="w-3 h-3 text-zinc-400" />
-                  </button>
-                )}
               </div>
             </div>
 
@@ -445,7 +319,6 @@ export default function FinanzasDashboard({
               <HistorialFoldersView
                 store={store}
                 viewingReportId={viewingHistoryId}
-                tasaUsd={tasaUsd}
                 onInspectReport={(reportId, isCurrent) => {
                   setViewingHistoryId(isCurrent ? null : reportId);
                   setActiveTab('resumen');
@@ -485,6 +358,12 @@ export default function FinanzasDashboard({
                     El trimestre anterior fue cerrado y guardado en el{' '}
                     <strong>Historial</strong>. Sube el archivo Excel de este
                     nuevo período para visualizar los aportes, pagos y gastos.
+                    {store.history[0] && (
+                      <span className="block mt-1.5 text-emerald-700 font-semibold">
+                        Saldo inicial disponible del trimestre anterior:{' '}
+                        {formatBs(store.history[0].saldoRestanteBs)}
+                      </span>
+                    )}
                   </p>
                 </div>
 
@@ -519,7 +398,7 @@ export default function FinanzasDashboard({
               <div className="space-y-5">
                 {/* 4 Tarjetas KPI */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                  {/* KPI 1: Tarjeta Contactless RECAUDACIÓN BCV */}
+                  {/* KPI 1: Tarjeta Contactless RECAUDACIÓN TOTAL EN BS. */}
                   <div className="relative overflow-hidden rounded-[24px] p-5 bg-gradient-to-br from-[#6d28d9] via-[#5e27a8] to-[#3f187d] text-white shadow-[0_14px_34px_-12px_rgba(104,56,168,0.55)] flex flex-col justify-between">
                     <div
                       aria-hidden="true"
@@ -528,24 +407,25 @@ export default function FinanzasDashboard({
 
                     <div className="relative z-10 flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold tracking-wider uppercase text-purple-100">
-                        RECAUDACIÓN BCV
+                        RECAUDACIÓN TOTAL
                       </span>
                       <Wifi className="w-4 h-4 text-purple-100/90 rotate-90 shrink-0" />
                     </div>
 
                     <div className="relative z-10 mt-3">
                       <p className="text-[11px] text-purple-200/90">
-                        Total Equivalente en Dólares
+                        Total Ingresos Recaudados
                       </p>
-                      <p className="text-[28px] font-bold tracking-tight tabular-nums leading-tight mt-0.5">
-                        {formatUsd(activeReport.ingresosPagosBs, tasaUsd)}
+                      <p className="text-[26px] font-bold tracking-tight tabular-nums leading-tight mt-0.5">
+                        {formatBs(activeReport.ingresosPagosBs)}
                       </p>
                       <p className="text-xs font-medium text-purple-100/90 mt-0.5 tabular-nums">
-                        Bs.{' '}
-                        {activeReport.ingresosPagosBs.toLocaleString('es-VE', {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })}
+                        {activeReport.solventes}/{activeReport.totalIntegrantes}{' '}
+                        solventes
+                        {activeReport.otrosIngresos &&
+                        activeReport.otrosIngresos.length > 0
+                          ? ` • +${activeReport.otrosIngresos.length} otros ingresos`
+                          : ''}
                       </p>
                     </div>
 
@@ -553,7 +433,7 @@ export default function FinanzasDashboard({
                       <span>
                         Tesorería:{' '}
                         <strong className="font-semibold text-white">
-                          {formatUsd(activeReport.saldoRestanteBs, tasaUsd)}
+                          {formatBs(activeReport.saldoRestanteBs)}
                         </strong>
                       </span>
                       <span className="font-medium">
@@ -577,10 +457,10 @@ export default function FinanzasDashboard({
                         {formatBs(activeReport.saldoRestanteBs)}
                       </p>
                       <p className="text-xs text-zinc-400 mt-1 tabular-nums">
-                        {formatUsd(activeReport.saldoRestanteBs, tasaUsd)} •{' '}
                         <span className="text-emerald-700 font-semibold">
                           {pctRestante.toFixed(1)}% disponible
-                        </span>
+                        </span>{' '}
+                        del fondo total
                       </p>
                     </div>
                   </div>
@@ -600,9 +480,8 @@ export default function FinanzasDashboard({
                         {formatBs(activeReport.totalGastosBs)}
                       </p>
                       <p className="text-xs text-zinc-400 mt-1 tabular-nums">
-                        {formatUsd(activeReport.totalGastosBs, tasaUsd)} •{' '}
-                        {pctEjecutado.toFixed(1)}% ejecutado (
-                        {activeReport.gastos.length} rubros)
+                        {pctEjecutado.toFixed(1)}% ejecutado •{' '}
+                        {activeReport.gastos.length} rubros
                       </p>
                     </div>
                   </div>
@@ -622,8 +501,7 @@ export default function FinanzasDashboard({
                         {formatBs(activeReport.saldoInicialBs)}
                       </p>
                       <p className="text-xs text-zinc-400 mt-1 tabular-nums">
-                        {formatUsd(activeReport.saldoInicialBs, tasaUsd)} • Fondos
-                        totales {formatBs(totalFondos)}
+                        Fondos totales {formatBs(totalFondos)}
                       </p>
                     </div>
                   </div>
@@ -635,7 +513,6 @@ export default function FinanzasDashboard({
                     <GastosChartCard
                       gastos={activeReport.gastos}
                       pagos={activeReport.pagos}
-                      tasaUsd={tasaUsd}
                       onInspectGastos={() => setActiveTab('gastos')}
                     />
                   </div>
@@ -690,9 +567,15 @@ export default function FinanzasDashboard({
                     {/* Mini Cuadre */}
                     <div className="space-y-2 text-xs">
                       <div className="flex items-center justify-between text-zinc-600">
-                        <span>(+) Saldo Inicial + Pagos</span>
+                        <span>Saldo Inicial (trimestre anterior)</span>
                         <span className="font-semibold text-zinc-900 tabular-nums">
-                          {formatBs(totalFondos)}
+                          {formatBs(activeReport.saldoInicialBs)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-zinc-600">
+                        <span>(+) Ingresos por Pagos</span>
+                        <span className="font-semibold text-zinc-900 tabular-nums">
+                          {formatBs(activeReport.ingresosPagosBs)}
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-zinc-600">
@@ -718,7 +601,6 @@ export default function FinanzasDashboard({
                   pagos={activeReport.pagos}
                   otrosIngresos={activeReport.otrosIngresos}
                   periodoLabel={activeReport.periodo}
-                  tasaUsd={tasaUsd}
                   scrollMaxHeightClass="max-h-[340px]"
                   onExpandAll={() => setActiveTab('pagos')}
                 />
@@ -733,7 +615,6 @@ export default function FinanzasDashboard({
                 pagos={activeReport.pagos}
                 otrosIngresos={activeReport.otrosIngresos}
                 periodoLabel={activeReport.periodo}
-                tasaUsd={tasaUsd}
                 scrollMaxHeightClass="max-h-[620px]"
               />
             )}
@@ -742,7 +623,7 @@ export default function FinanzasDashboard({
                 VISTA 3: RELACIÓN DE GASTOS Y CUADRE DE CAJA
                 ================================================================= */}
             {activeTab === 'gastos' && activeReport && (
-              <GastosTableCard report={activeReport} tasaUsd={tasaUsd} />
+              <GastosTableCard report={activeReport} />
             )}
         </div>
       </div>
@@ -767,7 +648,6 @@ export default function FinanzasDashboard({
       <CloseTrimesterModal
         isOpen={showCloseModal}
         currentReport={store.currentReport}
-        tasaUsd={tasaUsd}
         onClose={() => setShowCloseModal(false)}
         onStoreUpdated={(nextStore) => {
           setStore(nextStore);

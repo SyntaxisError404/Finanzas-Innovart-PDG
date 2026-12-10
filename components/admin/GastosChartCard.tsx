@@ -3,12 +3,11 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowUpRight, BarChart3 } from 'lucide-react';
 import { GastoOperativo, PagoIntegrante } from '@/lib/types';
-import { formatBs, formatUsd } from './formatters';
+import { formatBs } from './formatters';
 
 interface GastosChartCardProps {
   gastos: GastoOperativo[];
   pagos: PagoIntegrante[];
-  tasaUsd: number;
   onInspectGastos?: () => void;
 }
 
@@ -23,7 +22,6 @@ interface ChartBarItem {
 export default function GastosChartCard({
   gastos,
   pagos,
-  tasaUsd,
   onInspectGastos,
 }: GastosChartCardProps) {
   const [mode, setMode] = useState<'gastos' | 'aportes'>('gastos');
@@ -144,9 +142,6 @@ export default function GastosChartCard({
           <div className="text-right">
             <p className="text-sm font-bold text-zinc-900 tabular-nums">
               {formatBs(selectedItem.montoBs)}
-            </p>
-            <p className="text-[11px] text-zinc-400 tabular-nums">
-              {formatUsd(selectedItem.montoBs, tasaUsd)}
             </p>
           </div>
         </div>

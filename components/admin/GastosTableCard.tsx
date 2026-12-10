@@ -3,16 +3,14 @@
 import React, { useMemo, useState } from 'react';
 import { Receipt, Search, Wallet } from 'lucide-react';
 import { ReporteFinanciero } from '@/lib/types';
-import { formatBs, formatFechaDisplay, formatUsd } from './formatters';
+import { formatBs, formatFechaDisplay } from './formatters';
 
 interface GastosTableCardProps {
   report: ReporteFinanciero;
-  tasaUsd: number;
 }
 
 export default function GastosTableCard({
   report,
-  tasaUsd,
 }: GastosTableCardProps) {
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -117,9 +115,6 @@ export default function GastosTableCard({
                       <p className="font-semibold text-zinc-900 tabular-nums">
                         {formatBs(g.montoBs)}
                       </p>
-                      <p className="text-[10px] text-zinc-400 tabular-nums">
-                        {formatUsd(g.montoBs, tasaUsd)}
-                      </p>
                     </td>
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-2">
@@ -147,9 +142,6 @@ export default function GastosTableCard({
                 </td>
                 <td className="py-3 px-3 text-right tabular-nums">
                   {formatBs(report.totalGastosBs)}
-                  <span className="block text-[10px] font-medium text-zinc-500">
-                    {formatUsd(report.totalGastosBs, tasaUsd)}
-                  </span>
                 </td>
                 <td className="py-3 px-3 text-right pr-3 tabular-nums text-purple-800">
                   100.0%
@@ -179,29 +171,19 @@ export default function GastosTableCard({
 
           <div className="space-y-2.5 pt-1">
             <div className="rounded-2xl bg-[#faf8fd] border border-zinc-200/60 p-3.5 flex items-center justify-between gap-2">
-              <div>
-                <p className="text-[11px] text-zinc-500">Saldo Inicial en Caja</p>
-                <p className="text-sm font-semibold text-zinc-900 tabular-nums">
-                  {formatBs(report.saldoInicialBs)}
-                </p>
-              </div>
-              <span className="text-[11px] text-zinc-400 tabular-nums">
-                {formatUsd(report.saldoInicialBs, tasaUsd)}
-              </span>
+              <p className="text-[11px] text-zinc-500">Saldo Inicial en Caja</p>
+              <p className="text-sm font-semibold text-zinc-900 tabular-nums">
+                {formatBs(report.saldoInicialBs)}
+              </p>
             </div>
 
             <div className="rounded-2xl bg-[#faf8fd] border border-zinc-200/60 p-3.5 flex items-center justify-between gap-2">
-              <div>
-                <p className="text-[11px] text-zinc-500">
-                  (+) Ingresos por Pagos ({report.solventes}/{report.totalIntegrantes})
-                </p>
-                <p className="text-sm font-semibold text-zinc-900 tabular-nums">
-                  {formatBs(report.ingresosPagosBs)}
-                </p>
-              </div>
-              <span className="text-[11px] text-zinc-400 tabular-nums">
-                {formatUsd(report.ingresosPagosBs, tasaUsd)}
-              </span>
+              <p className="text-[11px] text-zinc-500">
+                (+) Ingresos por Pagos ({report.solventes}/{report.totalIntegrantes})
+              </p>
+              <p className="text-sm font-semibold text-zinc-900 tabular-nums">
+                {formatBs(report.ingresosPagosBs)}
+              </p>
             </div>
 
             <div className="rounded-2xl bg-purple-50/60 border border-purple-200/60 p-3.5 flex items-center justify-between gap-2">
@@ -259,35 +241,7 @@ export default function GastosTableCard({
           <p className="mt-1.5 text-xl font-bold text-zinc-900 tabular-nums">
             {formatBs(report.saldoRestanteBs)}
           </p>
-          <p className="text-xs text-zinc-500 tabular-nums">
-            Equivalente a {formatUsd(report.saldoRestanteBs, tasaUsd)}
-          </p>
         </div>
-
-        {/* Cuentas en Divisa / USDT / Implementos si vienen en el Excel */}
-        {report.cuentasDivisa && report.cuentasDivisa.length > 0 && (
-          <div className="space-y-2 pt-1">
-            {report.cuentasDivisa.map((c) => (
-              <div
-                key={c.titulo}
-                className="rounded-2xl bg-[#faf8fd] border border-zinc-200/70 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
-              >
-                <div className="min-w-0">
-                  <p className="font-semibold text-zinc-800 truncate text-[11px]">
-                    {c.titulo}
-                  </p>
-                  <p className="text-[10px] text-zinc-400 tabular-nums">
-                    Inicial ${c.montoInicialUsd.toFixed(2)} • Gastos $
-                    {c.gastosUsd.toFixed(2)}
-                  </p>
-                </div>
-                <span className="font-bold text-emerald-700 tabular-nums shrink-0">
-                  ${c.saldoNetoUsd.toFixed(2)}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
     </div>
   );

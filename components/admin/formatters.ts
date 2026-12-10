@@ -7,15 +7,6 @@ export function formatBs(amount: number): string {
   })} Bs.`;
 }
 
-export function formatUsd(amountBs: number, tasaUsd: number): string {
-  const safeRate = tasaUsd > 0 ? tasaUsd : 1;
-  const usd = Number(amountBs || 0) / safeRate;
-  return `$${usd.toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
-
 export function getInitials(name: string): string {
   const parts = (name || 'IN')
     .trim()
@@ -35,10 +26,7 @@ export function formatFechaDisplay(value: string | null): string {
   return value;
 }
 
-export function buildFinanzasCsv(
-  report: ReporteFinanciero,
-  tasaUsd: number
-): string {
+export function buildFinanzasCsv(report: ReporteFinanciero): string {
   const lines: string[] = [];
   const escapeCell = (val: unknown) =>
     `"${String(val ?? '').replace(/"/g, '""')}"`;
@@ -56,7 +44,6 @@ export function buildFinanzasCsv(
       'Correo',
       'Fecha',
       'Monto_Bs',
-      'Equiv_USD',
       'Estado / %',
     ]
       .map(escapeCell)
@@ -64,8 +51,6 @@ export function buildFinanzasCsv(
   );
 
   for (const p of report.pagos) {
-    const equivUsd =
-      tasaUsd > 0 ? (p.montoBs / tasaUsd).toFixed(2) : '0.00';
     lines.push(
       [
         'Pago Integrante',
@@ -75,7 +60,6 @@ export function buildFinanzasCsv(
         p.correo || 'Sin correo',
         p.fechaPago || report.periodo,
         p.montoBs.toFixed(2),
-        equivUsd,
         p.estado,
       ]
         .map(escapeCell)
@@ -84,8 +68,6 @@ export function buildFinanzasCsv(
   }
 
   for (const o of report.otrosIngresos || []) {
-    const equivUsd =
-      tasaUsd > 0 ? (o.montoBs / tasaUsd).toFixed(2) : '0.00';
     lines.push(
       [
         'Otro Ingreso',
@@ -95,7 +77,6 @@ export function buildFinanzasCsv(
         '',
         report.periodo,
         o.montoBs.toFixed(2),
-        equivUsd,
         'Recibido',
       ]
         .map(escapeCell)
@@ -104,8 +85,6 @@ export function buildFinanzasCsv(
   }
 
   for (const g of report.gastos) {
-    const equivUsd =
-      tasaUsd > 0 ? (g.montoBs / tasaUsd).toFixed(2) : '0.00';
     lines.push(
       [
         'Gasto Operativo',
@@ -115,7 +94,6 @@ export function buildFinanzasCsv(
         '',
         g.fechaGasto || report.periodo,
         g.montoBs.toFixed(2),
-        equivUsd,
         `${g.porcentaje.toFixed(1)}%`,
       ]
         .map(escapeCell)

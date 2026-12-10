@@ -21,12 +21,11 @@ import type {
   ReporteFinanciero,
   TrimestreNombre,
 } from '@/lib/types';
-import { formatBs, formatUsd } from './formatters';
+import { formatBs } from './formatters';
 
 interface CloseTrimesterModalProps {
   isOpen: boolean;
   currentReport: ReporteFinanciero | null;
-  tasaUsd: number;
   onClose: () => void;
   onStoreUpdated: (store: FinanzasStore) => void;
 }
@@ -34,7 +33,6 @@ interface CloseTrimesterModalProps {
 export default function CloseTrimesterModal({
   isOpen,
   currentReport,
-  tasaUsd,
   onClose,
   onStoreUpdated,
 }: CloseTrimesterModalProps) {
@@ -219,9 +217,6 @@ export default function CloseTrimesterModal({
                   <span className="font-bold text-emerald-700 tabular-nums">
                     {formatBs(currentReport.saldoRestanteBs)}
                   </span>
-                  <span className="block text-[10px] text-zinc-400 tabular-nums">
-                    {formatUsd(currentReport.saldoRestanteBs, tasaUsd)}
-                  </span>
                 </div>
               </div>
             </div>
@@ -230,8 +225,13 @@ export default function CloseTrimesterModal({
               <ArrowRight className="w-4 h-4 text-[#6838a8] shrink-0 mt-0.5" />
               <p>
                 Al confirmar, este dashboard quedará guardado en{' '}
-                <strong>Historial → {currentReport.anio}</strong> y se te pedirá
-                cargar el Excel del siguiente trimestre:{' '}
+                <strong>Historial → {currentReport.anio}</strong>. El saldo
+                restante (
+                <strong className="text-emerald-700">
+                  {formatBs(currentReport.saldoRestanteBs)}
+                </strong>
+                ) quedará como <strong>Saldo Inicial</strong> del siguiente
+                trimestre:{' '}
                 <strong className="text-zinc-900">
                   {predictedNext.trimestre} {predictedNext.anio}
                 </strong>

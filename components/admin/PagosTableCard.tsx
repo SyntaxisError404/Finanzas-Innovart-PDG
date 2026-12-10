@@ -15,7 +15,6 @@ import { OtroIngreso, PagoIntegrante } from '@/lib/types';
 import {
   formatBs,
   formatFechaDisplay,
-  formatUsd,
   getInitials,
 } from './formatters';
 
@@ -23,7 +22,6 @@ interface PagosTableCardProps {
   pagos: PagoIntegrante[];
   otrosIngresos?: OtroIngreso[];
   periodoLabel: string;
-  tasaUsd: number;
   scrollMaxHeightClass?: string;
   onExpandAll?: () => void;
 }
@@ -32,7 +30,6 @@ export default function PagosTableCard({
   pagos,
   otrosIngresos = [],
   periodoLabel,
-  tasaUsd,
   scrollMaxHeightClass = 'max-h-[420px]',
   onExpandAll,
 }: PagosTableCardProps) {
@@ -100,8 +97,7 @@ export default function PagosTableCard({
             </h2>
             <p className="text-[11px] text-zinc-400">
               {filteredPagos.length} de {pagos.length} integrantes •{' '}
-              {formatBs(totalGeneralIngresosBs)} (
-              {formatUsd(totalGeneralIngresosBs, tasaUsd)})
+              {formatBs(totalGeneralIngresosBs)}
             </p>
           </div>
         </div>
@@ -233,26 +229,10 @@ export default function PagosTableCard({
                             : periodoLabel.split('|')[0]?.trim() || '—'}
                         </span>
                       </div>
-                      {p.tasaReferencia && (
-                        <p className="text-[10px] text-zinc-400 pl-5 tabular-nums">
-                          BCV {p.divisaReferencia || 'USD'}:{' '}
-                          {p.tasaReferencia.toLocaleString('es-VE', {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })}
-                        </p>
-                      )}
                     </td>
                     <td className="py-3 px-3 text-right">
                       <p className="font-semibold text-zinc-900 tabular-nums">
                         {formatBs(p.montoBs)}
-                      </p>
-                      <p className="text-[10px] text-zinc-400 tabular-nums">
-                        {p.divisaReferencia === 'EUR'
-                          ? '5.00 € BCV'
-                          : p.tasaReferencia
-                          ? '$5.00 BCV'
-                          : formatUsd(p.montoBs, tasaUsd)}
                       </p>
                     </td>
                     <td className="py-3 px-3 text-center">
@@ -287,9 +267,6 @@ export default function PagosTableCard({
               </td>
               <td className="py-3 px-3 text-right tabular-nums">
                 {formatBs(totalFiltradoBs)}
-                <span className="block text-[10px] font-medium text-zinc-500">
-                  {formatUsd(totalFiltradoBs, tasaUsd)}
-                </span>
               </td>
               <td className="py-3 px-3 text-center tabular-nums text-purple-800">
                 {solventesFiltrados} / {filteredPagos.length} Pagos
@@ -307,8 +284,7 @@ export default function PagosTableCard({
               Otros Ingresos Registrados ({otrosIngresos.length})
             </span>
             <span className="text-xs font-bold text-purple-800 tabular-nums">
-              +{formatBs(totalOtrosIngresosBs)} (
-              {formatUsd(totalOtrosIngresosBs, tasaUsd)})
+              +{formatBs(totalOtrosIngresosBs)}
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -332,8 +308,7 @@ export default function PagosTableCard({
           <div className="pt-2 border-t border-purple-200/60 flex items-center justify-between text-xs font-bold text-zinc-900">
             <span>TOTAL GENERAL RECAUDADO (APORTES + OTROS INGRESOS)</span>
             <span className="text-[#6838a8] tabular-nums">
-              {formatBs(totalGeneralIngresosBs)} (
-              {formatUsd(totalGeneralIngresosBs, tasaUsd)})
+              {formatBs(totalGeneralIngresosBs)}
             </span>
           </div>
         </div>

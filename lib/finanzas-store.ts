@@ -5,6 +5,7 @@ import type { FinanzasStore, ReporteFinanciero } from './types';
 import {
   detectTrimestreFromPeriodo,
   getNextTrimestre,
+  TRIMESTRES_ORDEN,
 } from './trimesters';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
@@ -514,6 +515,29 @@ export async function writeFinanzasStore(store: FinanzasStore): Promise<void> {
   await fs.writeFile(DATA_FILE, JSON.stringify(store, null, 2), 'utf8');
 }
 
+function findPreviousTrimesterReport(
+  candidates: ReporteFinanciero[],
+  target: ReporteFinanciero
+): ReporteFinanciero | null {
+  const targetIdx = TRIMESTRES_ORDEN.indexOf(target.trimestre);
+  const earlier = candidates.filter((c) => {
+    if (c.anio < target.anio) return true;
+    if (c.anio === target.anio) {
+      return TRIMESTRES_ORDEN.indexOf(c.trimestre) < targetIdx;
+    }
+    return false;
+  });
+  if (earlier.length === 0) return null;
+  earlier.sort((a, b) => {
+    if (a.anio !== b.anio) return b.anio - a.anio;
+    return (
+      TRIMESTRES_ORDEN.indexOf(b.trimestre) -
+      TRIMESTRES_ORDEN.indexOf(a.trimestre)
+    );
+  });
+  return earlier[0];
+}
+
 export async function saveUploadedReport(
   report: ReporteFinanciero
 ): Promise<FinanzasStore> {
@@ -549,9 +573,30 @@ export async function saveUploadedReport(
     ];
   }
 
+  // Si el Excel del nuevo trimestre no trae saldo inicial (>0), heredar el saldo restante del trimestre anterior
+  let finalReport = report;
+  if (finalReport.saldoInicialBs <= 0) {
+    const prevReport = findPreviousTrimesterReport(nextHistory, finalReport);
+    if (prevReport) {
+      const inheritedSaldoInicial = prevReport.saldoRestanteBs;
+      const recalculatedSaldoRestante =
+        Math.round(
+          (inheritedSaldoInicial +
+            finalReport.ingresosPagosBs -
+            finalReport.totalGastosBs) *
+            100
+        ) / 100;
+      finalReport = {
+        ...finalReport,
+        saldoInicialBs: inheritedSaldoInicial,
+        saldoRestanteBs: recalculatedSaldoRestante,
+      };
+    }
+  }
+
   const nextStore: FinanzasStore = {
-    currentReport: report,
-    nextPeriod: getNextTrimestre(report.trimestre, report.anio),
+    currentReport: finalReport,
+    nextPeriod: getNextTrimestre(finalReport.trimestre, finalReport.anio),
     history: nextHistory,
   };
   await writeFinanzasStore(nextStore);
