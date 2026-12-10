@@ -503,3 +503,46 @@ export async function deleteHistoryReport(
   await writeFinanzasStore(nextStore);
   return nextStore;
 }
+
+export async function reactivateHistoryReport(
+  reportId: string
+): Promise<FinanzasStore> {
+  const store = await ensureStoreFile();
+  const target = store.history.find((r) => r.id === reportId);
+  if (!target) return store;
+
+  let nextHistory = store.history.filter((r) => r.id !== reportId);
+
+  // Si había un trimestre activo, archivarlo primero para no perder sus datos
+  if (store.currentReport) {
+    const archivedCurrent: ReporteFinanciero = {
+      ...store.currentReport,
+      fechaCierre: store.currentReport.fechaCierre || new Date().toISOString(),
+    };
+    nextHistory = [
+      archivedCurrent,
+      ...nextHistory.filter(
+        (h) =>
+          !(
+            h.trimestre === archivedCurrent.trimestre &&
+            h.anio === archivedCurrent.anio
+          )
+      ),
+    ];
+  }
+
+  const reactivated: ReporteFinanciero = {
+    ...target,
+    fechaCierre: null,
+    cerradoPor: null,
+  };
+
+  const nextStore: FinanzasStore = {
+    currentReport: reactivated,
+    nextPeriod: getNextTrimestre(reactivated.trimestre, reactivated.anio),
+    history: nextHistory,
+  };
+
+  await writeFinanzasStore(nextStore);
+  return nextStore;
+}

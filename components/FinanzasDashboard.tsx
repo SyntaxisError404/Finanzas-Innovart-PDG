@@ -25,8 +25,11 @@ import {
   X,
 } from 'lucide-react';
 import { logoutAction } from '@/app/actions/auth';
-import { deleteHistoryReportAction } from '@/app/actions/finanzas';
-import type { FinanzasStore, ReporteFinanciero } from '@/lib/types';
+import type {
+  FinanzasStore,
+  PeriodoTrimestre,
+  ReporteFinanciero,
+} from '@/lib/types';
 import {
   buildFinanzasCsv,
   formatBs,
@@ -61,6 +64,8 @@ export default function FinanzasDashboard({
   const [activeTab, setActiveTab] = useState<DashboardTab>('resumen');
   const [viewingHistoryId, setViewingHistoryId] = useState<string | null>(null);
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [uploadPeriodOverride, setUploadPeriodOverride] =
+    useState<PeriodoTrimestre | null>(null);
   const [showCloseModal, setShowCloseModal] = useState(false);
 
   // Tasa Bs / USD editable en vivo
@@ -141,17 +146,6 @@ export default function FinanzasDashboard({
     URL.revokeObjectURL(url);
   };
 
-  const handleDeleteHistory = async (reportId: string) => {
-    const res = await deleteHistoryReportAction(reportId);
-    if (res.success && res.store) {
-      setStore(res.store);
-      if (viewingHistoryId === reportId) {
-        setViewingHistoryId(null);
-      }
-      router.refresh();
-    }
-  };
-
   const totalFondos = activeReport
     ? activeReport.saldoInicialBs + activeReport.ingresosPagosBs
     : 0;
@@ -191,12 +185,14 @@ export default function FinanzasDashboard({
     },
   ];
 
-  const defaultUploadPeriod = store.currentReport
-    ? {
-        trimestre: store.currentReport.trimestre,
-        anio: store.currentReport.anio,
-      }
-    : store.nextPeriod;
+  const defaultUploadPeriod =
+    uploadPeriodOverride ||
+    (store.currentReport
+      ? {
+          trimestre: store.currentReport.trimestre,
+          anio: store.currentReport.anio,
+        }
+      : store.nextPeriod);
 
   return (
     <div className="min-h-screen bg-[#f2f4f6] text-zinc-900 font-sans antialiased p-2 sm:p-4 lg:p-6">
@@ -447,13 +443,28 @@ export default function FinanzasDashboard({
                 ================================================================= */}
             {activeTab === 'historial' && (
               <HistorialFoldersView
-                history={store.history}
+                store={store}
+                viewingReportId={viewingHistoryId}
                 tasaUsd={tasaUsd}
-                onInspectReport={(reportId) => {
-                  setViewingHistoryId(reportId);
+                onInspectReport={(reportId, isCurrent) => {
+                  setViewingHistoryId(isCurrent ? null : reportId);
                   setActiveTab('resumen');
                 }}
-                onDeleteReport={handleDeleteHistory}
+                onOpenCloseModal={() => setShowCloseModal(true)}
+                onOpenUploadForPeriod={(period) => {
+                  setUploadPeriodOverride(period);
+                  setShowUploadModal(true);
+                }}
+                onStoreUpdated={(nextStore) => {
+                  setStore(nextStore);
+                  if (
+                    viewingHistoryId &&
+                    !nextStore.history.some((h) => h.id === viewingHistoryId)
+                  ) {
+                    setViewingHistoryId(null);
+                  }
+                  router.refresh();
+                }}
               />
             )}
 
@@ -738,10 +749,14 @@ export default function FinanzasDashboard({
       <ExcelUploadModal
         isOpen={showUploadModal}
         defaultPeriod={defaultUploadPeriod}
-        onClose={() => setShowUploadModal(false)}
+        onClose={() => {
+          setShowUploadModal(false);
+          setUploadPeriodOverride(null);
+        }}
         onUploaded={(nextStore) => {
           setStore(nextStore);
           setViewingHistoryId(null);
+          setUploadPeriodOverride(null);
           router.refresh();
         }}
       />

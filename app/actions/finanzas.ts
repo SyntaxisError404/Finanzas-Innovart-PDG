@@ -7,6 +7,7 @@ import { parseExcelWorkbookBuffer } from '@/lib/excel-parser';
 import {
   closeCurrentTrimester,
   deleteHistoryReport,
+  reactivateHistoryReport,
   saveUploadedReport,
 } from '@/lib/finanzas-store';
 import { isValidTrimestre } from '@/lib/trimesters';
@@ -108,6 +109,22 @@ export async function deleteHistoryReportAction(
   }
 
   const store = await deleteHistoryReport(reportId);
+  revalidatePath('/admin');
+  return { success: true, store };
+}
+
+export async function reactivateHistoryReportAction(
+  reportId: string
+): Promise<FinanzasActionResponse> {
+  const user = await getAuthenticatedUser();
+  if (!user) {
+    return {
+      success: false,
+      error: 'Sesión no autorizada.',
+    };
+  }
+
+  const store = await reactivateHistoryReport(reportId);
   revalidatePath('/admin');
   return { success: true, store };
 }
