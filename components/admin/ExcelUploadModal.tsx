@@ -156,16 +156,17 @@ export default function ExcelUploadModal({
               <label className="block text-[11px] font-semibold text-zinc-600 mb-1">
                 Año
               </label>
-              <input
-                type="number"
-                min={2024}
-                max={2099}
+              <select
                 value={anio}
-                onChange={(e) =>
-                  setAnio(Number(e.target.value) || defaultPeriod.anio)
-                }
-                className="w-full h-9 px-3 rounded-xl bg-[#faf8fd] border border-zinc-200 text-xs font-semibold text-zinc-800 focus:outline-none focus:border-purple-500 tabular-nums"
-              />
+                onChange={(e) => setAnio(Number(e.target.value))}
+                className="w-full h-9 px-3 rounded-xl bg-[#faf8fd] border border-zinc-200 text-xs font-semibold text-zinc-800 focus:outline-none focus:border-purple-500 tabular-nums cursor-pointer"
+              >
+                {[2025, 2026, 2027, 2028, 2029, 2030].map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 

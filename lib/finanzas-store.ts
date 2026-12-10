@@ -450,10 +450,41 @@ export async function saveUploadedReport(
   report: ReporteFinanciero
 ): Promise<FinanzasStore> {
   const store = await ensureStoreFile();
+
+  // Quitar del historial si se está reemplazando el mismo trimestre+año
+  let nextHistory = store.history.filter(
+    (item) =>
+      !(item.trimestre === report.trimestre && item.anio === report.anio)
+  );
+
+  // Si había otro trimestre activo diferente, conservarlo en el historial
+  if (
+    store.currentReport &&
+    !(
+      store.currentReport.trimestre === report.trimestre &&
+      store.currentReport.anio === report.anio
+    )
+  ) {
+    const archivedPrev: ReporteFinanciero = {
+      ...store.currentReport,
+      fechaCierre: store.currentReport.fechaCierre || new Date().toISOString(),
+    };
+    nextHistory = [
+      archivedPrev,
+      ...nextHistory.filter(
+        (item) =>
+          !(
+            item.trimestre === archivedPrev.trimestre &&
+            item.anio === archivedPrev.anio
+          )
+      ),
+    ];
+  }
+
   const nextStore: FinanzasStore = {
     currentReport: report,
     nextPeriod: getNextTrimestre(report.trimestre, report.anio),
-    history: store.history,
+    history: nextHistory,
   };
   await writeFinanzasStore(nextStore);
   return nextStore;

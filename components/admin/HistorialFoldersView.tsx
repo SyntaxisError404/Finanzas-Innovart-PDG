@@ -61,7 +61,7 @@ export default function HistorialFoldersView({
   }, [store.currentReport, store.history]);
 
   const availableYears = useMemo(() => {
-    const set = new Set<number>();
+    const set = new Set<number>([2026]);
     for (const r of allReports) {
       set.add(r.anio || 2026);
     }
@@ -73,8 +73,9 @@ export default function HistorialFoldersView({
 
   const defaultYear =
     store.currentReport?.anio ||
+    store.history[0]?.anio ||
     availableYears[0] ||
-    new Date().getFullYear();
+    2026;
   const [openYear, setOpenYear] = useState<number>(defaultYear);
 
   const effectiveOpenYear = availableYears.includes(openYear)
