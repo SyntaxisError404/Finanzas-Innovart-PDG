@@ -1,7 +1,9 @@
 import * as XLSX from 'xlsx';
 import type {
+  CuentaDivisaResumen,
   EstadoPago,
   GastoOperativo,
+  OtroIngreso,
   PagoIntegrante,
   PeriodoTrimestre,
   ReporteFinanciero,
@@ -23,8 +25,11 @@ function parseMoney(value: unknown): number {
   const raw = String(value ?? '').trim();
   if (!raw) return 0;
 
-  // Quitar símbolos de moneda, letras y espacios
-  let cleaned = raw.replace(/[^\d.,-]/g, '');
+  // Extraer solo el bloque numérico (evita arrastrar el punto final de "Bs.")
+  const numericMatch = raw.match(/-?\d[\d.,]*/);
+  if (!numericMatch) return 0;
+
+  let cleaned = numericMatch[0].replace(/[.,]+$/, '');
   if (!cleaned) return 0;
 
   const lastComma = cleaned.lastIndexOf(',');
@@ -176,12 +181,14 @@ function findSaldoInicial(rows: unknown[][]): number | null {
 
 function parsePagosSheet(sheet: XLSX.WorkSheet | null): {
   pagos: PagoIntegrante[];
+  otrosIngresos: OtroIngreso[];
   saldoInicial: number | null;
   meta: { titulo: string; subtitulo: string; periodo: string };
 } {
   if (!sheet) {
     return {
       pagos: [],
+      otrosIngresos: [],
       saldoInicial: null,
       meta: {
         titulo: 'PROYECTO INNOVART — GESTIÓN FINANCIERA',
@@ -224,10 +231,11 @@ function parsePagosSheet(sheet: XLSX.WorkSheet | null): {
   }
 
   if (headerRowIdx === -1) {
-    return { pagos: [], saldoInicial, meta };
+    return { pagos: [], otrosIngresos: [], saldoInicial, meta };
   }
 
   const pagos: PagoIntegrante[] = [];
+  const otrosIngresos: OtroIngreso[] = [];
   for (let r = headerRowIdx + 1; r < rows.length; r++) {
     const row = rows[r];
     const firstNonEmpty = row.find((cell) => String(cell ?? '').trim() !== '');
@@ -246,14 +254,33 @@ function parsePagosSheet(sheet: XLSX.WorkSheet | null): {
     const apellido =
       colMap.apellido !== undefined ? String(row[colMap.apellido] ?? '').trim() : '';
     const cedula = colMap.ci !== undefined ? formatCedula(row[colMap.ci]) : '';
-
-    // Omitir filas vacías sin persona ni cédula
-    if (!nombre && !apellido && !cedula) continue;
-
     const correo =
       colMap.correo !== undefined ? String(row[colMap.correo] ?? '').trim() : '';
     const montoBs =
       colMap.monto !== undefined ? parseMoney(row[colMap.monto]) : 0;
+
+    // Si no tiene persona ni cédula pero sí tiene monto, es un ingreso adicional (USDT, intereses, etc.)
+    if (!nombre && !apellido && !cedula) {
+      if (montoBs > 0) {
+        const rawEstadoText =
+          colMap.estado !== undefined ? String(row[colMap.estado] ?? '').trim() : '';
+        const descripcion =
+          correo || rawEstadoText || `Ingreso adicional #${otrosIngresos.length + 1}`;
+        const numeroRaw = colMap.num !== undefined ? Number(row[colMap.num]) : NaN;
+        const numero =
+          Number.isFinite(numeroRaw) && numeroRaw > 0
+            ? numeroRaw
+            : pagos.length + otrosIngresos.length + 1;
+
+        otrosIngresos.push({
+          id: `otro-ingreso-${numero}-${otrosIngresos.length + 1}`,
+          numero,
+          descripcion,
+          montoBs,
+        });
+      }
+      continue;
+    }
 
     const rawEstado =
       colMap.estado !== undefined ? normalizeText(row[colMap.estado]) : '';
@@ -290,17 +317,68 @@ function parsePagosSheet(sheet: XLSX.WorkSheet | null): {
     });
   }
 
-  return { pagos, saldoInicial, meta };
+  return { pagos, otrosIngresos, saldoInicial, meta };
+}
+
+function parseCuentasDivisaExtra(rows: unknown[][]): CuentaDivisaResumen[] {
+  const result: CuentaDivisaResumen[] = [];
+  for (let r = 0; r < rows.length; r++) {
+    const titleCell = rows[r].find((c) => {
+      const n = normalizeText(c);
+      return (
+        n.includes('cuadre de cuenta usdt') ||
+        n.includes('cuadre de caja en divisa') ||
+        n.includes('implementos disponibles')
+      );
+    });
+    if (!titleCell) continue;
+
+    const titulo = String(titleCell).trim();
+    let montoInicialUsd = 0;
+    let gastosUsd = 0;
+    let saldoNetoUsd = 0;
+
+    for (let k = r + 1; k < Math.min(rows.length, r + 5); k++) {
+      const subRow = rows[k];
+      const labelCell = subRow.find((c) => String(c ?? '').trim() !== '');
+      if (!labelCell) continue;
+      const labelNorm = normalizeText(labelCell);
+
+      const amountCell = subRow.find(
+        (c, idx) =>
+          idx > subRow.indexOf(labelCell) &&
+          (typeof c === 'number' || /^\$?\s*[\d.,-]+/.test(String(c ?? '').trim()))
+      );
+      const val = amountCell !== undefined ? parseMoney(amountCell) : 0;
+
+      if (labelNorm.startsWith('(+)')) montoInicialUsd = val;
+      else if (labelNorm.startsWith('(-)')) gastosUsd = val;
+      else if (labelNorm.startsWith('(=)')) saldoNetoUsd = val;
+    }
+
+    if (montoInicialUsd > 0 || saldoNetoUsd > 0) {
+      result.push({
+        titulo,
+        montoInicialUsd,
+        gastosUsd,
+        saldoNetoUsd:
+          saldoNetoUsd || Math.round((montoInicialUsd - gastosUsd) * 100) / 100,
+      });
+    }
+  }
+  return result;
 }
 
 function parseGastosSheet(sheet: XLSX.WorkSheet | null): {
   gastos: GastoOperativo[];
   saldoInicial: number | null;
+  cuentasDivisa: CuentaDivisaResumen[];
 } {
-  if (!sheet) return { gastos: [], saldoInicial: null };
+  if (!sheet) return { gastos: [], saldoInicial: null, cuentasDivisa: [] };
 
   const rows = sheetToRows(sheet);
   const saldoInicial = findSaldoInicial(rows);
+  const cuentasDivisa = parseCuentasDivisaExtra(rows);
 
   let headerRowIdx = -1;
   const colMap: Record<string, number> = {};
@@ -328,7 +406,7 @@ function parseGastosSheet(sheet: XLSX.WorkSheet | null): {
   }
 
   if (headerRowIdx === -1) {
-    return { gastos: [], saldoInicial };
+    return { gastos: [], saldoInicial, cuentasDivisa };
   }
 
   const rawGastos: Omit<GastoOperativo, 'porcentaje'>[] = [];
@@ -390,7 +468,7 @@ function parseGastosSheet(sheet: XLSX.WorkSheet | null): {
     };
   });
 
-  return { gastos, saldoInicial };
+  return { gastos, saldoInicial, cuentasDivisa };
 }
 
 export function parseExcelWorkbookBuffer(
@@ -415,12 +493,19 @@ export function parseExcelWorkbookBuffer(
       ? findSheetByKeywords(workbook, ['gasto', 'egreso', 'caja'], 1)
       : null;
 
-  const { pagos, saldoInicial: saldoFromPagos, meta } =
-    parsePagosSheet(pagosSheet);
-  const { gastos, saldoInicial: saldoFromGastos } =
-    parseGastosSheet(gastosSheet);
+  const {
+    pagos,
+    otrosIngresos,
+    saldoInicial: saldoFromPagos,
+    meta,
+  } = parsePagosSheet(pagosSheet);
+  const {
+    gastos,
+    saldoInicial: saldoFromGastos,
+    cuentasDivisa,
+  } = parseGastosSheet(gastosSheet);
 
-  if (pagos.length === 0 && gastos.length === 0) {
+  if (pagos.length === 0 && otrosIngresos.length === 0 && gastos.length === 0) {
     throw new Error(
       'No se encontraron tablas reconocibles de "Relación de Pagos" ni "Relación de Gastos". Verifica los encabezados del archivo Excel.'
     );
@@ -429,8 +514,10 @@ export function parseExcelWorkbookBuffer(
   const saldoInicialBs = Math.round(
     ((saldoFromGastos ?? saldoFromPagos ?? 0) * 100)
   ) / 100;
+  const aportesPagosBs = pagos.reduce((acc, p) => acc + p.montoBs, 0);
+  const otrosIngresosBs = otrosIngresos.reduce((acc, o) => acc + o.montoBs, 0);
   const ingresosPagosBs =
-    Math.round(pagos.reduce((acc, p) => acc + p.montoBs, 0) * 100) / 100;
+    Math.round((aportesPagosBs + otrosIngresosBs) * 100) / 100;
   const totalGastosBs =
     Math.round(gastos.reduce((acc, g) => acc + g.montoBs, 0) * 100) / 100;
   const saldoRestanteBs =
@@ -475,6 +562,8 @@ export function parseExcelWorkbookBuffer(
     solventes,
     pendientes,
     pagos,
+    otrosIngresos,
+    cuentasDivisa,
     gastos,
   };
 }

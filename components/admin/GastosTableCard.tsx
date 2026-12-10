@@ -263,6 +263,31 @@ export default function GastosTableCard({
             Equivalente a {formatUsd(report.saldoRestanteBs, tasaUsd)}
           </p>
         </div>
+
+        {/* Cuentas en Divisa / USDT / Implementos si vienen en el Excel */}
+        {report.cuentasDivisa && report.cuentasDivisa.length > 0 && (
+          <div className="space-y-2 pt-1">
+            {report.cuentasDivisa.map((c) => (
+              <div
+                key={c.titulo}
+                className="rounded-2xl bg-[#faf8fd] border border-zinc-200/70 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold text-zinc-800 truncate text-[11px]">
+                    {c.titulo}
+                  </p>
+                  <p className="text-[10px] text-zinc-400 tabular-nums">
+                    Inicial ${c.montoInicialUsd.toFixed(2)} • Gastos $
+                    {c.gastosUsd.toFixed(2)}
+                  </p>
+                </div>
+                <span className="font-bold text-emerald-700 tabular-nums shrink-0">
+                  ${c.saldoNetoUsd.toFixed(2)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

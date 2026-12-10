@@ -83,6 +83,26 @@ export function buildFinanzasCsv(
     );
   }
 
+  for (const o of report.otrosIngresos || []) {
+    const equivUsd =
+      tasaUsd > 0 ? (o.montoBs / tasaUsd).toFixed(2) : '0.00';
+    lines.push(
+      [
+        'Otro Ingreso',
+        o.numero,
+        o.descripcion,
+        '',
+        '',
+        report.periodo,
+        o.montoBs.toFixed(2),
+        equivUsd,
+        'Recibido',
+      ]
+        .map(escapeCell)
+        .join(',')
+    );
+  }
+
   for (const g of report.gastos) {
     const equivUsd =
       tasaUsd > 0 ? (g.montoBs / tasaUsd).toFixed(2) : '0.00';

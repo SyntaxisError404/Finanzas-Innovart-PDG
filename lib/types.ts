@@ -25,6 +25,20 @@ export interface PagoIntegrante {
   calificacion: number | null;
 }
 
+export interface OtroIngreso {
+  id: string;
+  numero: number;
+  descripcion: string;
+  montoBs: number;
+}
+
+export interface CuentaDivisaResumen {
+  titulo: string;
+  montoInicialUsd: number;
+  gastosUsd: number;
+  saldoNetoUsd: number;
+}
+
 export interface GastoOperativo {
   id: string;
   numero: number;
@@ -54,6 +68,8 @@ export interface ReporteFinanciero {
   solventes: number;
   pendientes: number;
   pagos: PagoIntegrante[];
+  otrosIngresos?: OtroIngreso[];
+  cuentasDivisa?: CuentaDivisaResumen[];
   gastos: GastoOperativo[];
 }
 

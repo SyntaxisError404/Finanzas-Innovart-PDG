@@ -716,6 +716,7 @@ export default function FinanzasDashboard({
                 {/* Tabla vista previa de Pagos */}
                 <PagosTableCard
                   pagos={activeReport.pagos}
+                  otrosIngresos={activeReport.otrosIngresos}
                   periodoLabel={activeReport.periodo}
                   tasaUsd={tasaUsd}
                   scrollMaxHeightClass="max-h-[340px]"
@@ -730,6 +731,7 @@ export default function FinanzasDashboard({
             {activeTab === 'pagos' && activeReport && (
               <PagosTableCard
                 pagos={activeReport.pagos}
+                otrosIngresos={activeReport.otrosIngresos}
                 periodoLabel={activeReport.periodo}
                 tasaUsd={tasaUsd}
                 scrollMaxHeightClass="max-h-[620px]"

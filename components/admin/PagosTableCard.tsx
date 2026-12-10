@@ -11,7 +11,7 @@ import {
   Search,
   Users,
 } from 'lucide-react';
-import { PagoIntegrante } from '@/lib/types';
+import { OtroIngreso, PagoIntegrante } from '@/lib/types';
 import {
   formatBs,
   formatFechaDisplay,
@@ -21,6 +21,7 @@ import {
 
 interface PagosTableCardProps {
   pagos: PagoIntegrante[];
+  otrosIngresos?: OtroIngreso[];
   periodoLabel: string;
   tasaUsd: number;
   scrollMaxHeightClass?: string;
@@ -29,6 +30,7 @@ interface PagosTableCardProps {
 
 export default function PagosTableCard({
   pagos,
+  otrosIngresos = [],
   periodoLabel,
   tasaUsd,
   scrollMaxHeightClass = 'max-h-[420px]',
@@ -74,6 +76,13 @@ export default function PagosTableCard({
     [filteredPagos]
   );
 
+  const totalOtrosIngresosBs = useMemo(
+    () => otrosIngresos.reduce((acc, o) => acc + o.montoBs, 0),
+    [otrosIngresos]
+  );
+
+  const totalGeneralIngresosBs = totalFiltradoBs + totalOtrosIngresosBs;
+
   const scrollbarClasses =
     '[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-zinc-200 hover:[&::-webkit-scrollbar-thumb]:bg-zinc-300';
 
@@ -91,7 +100,8 @@ export default function PagosTableCard({
             </h2>
             <p className="text-[11px] text-zinc-400">
               {filteredPagos.length} de {pagos.length} integrantes •{' '}
-              {formatBs(totalFiltradoBs)} ({formatUsd(totalFiltradoBs, tasaUsd)})
+              {formatBs(totalGeneralIngresosBs)} (
+              {formatUsd(totalGeneralIngresosBs, tasaUsd)})
             </p>
           </div>
         </div>
@@ -269,8 +279,11 @@ export default function PagosTableCard({
           <tfoot>
             <tr className="bg-[#f4f0fa]/80 border-t border-purple-200/70 text-xs font-bold text-zinc-900">
               <td colSpan={5} className="py-3 px-3">
-                TOTAL RECAUDADO POR APORTES ({filteredPagos.length}{' '}
-                {filteredPagos.length === 1 ? 'INTEGRANTE' : 'INTEGRANTES'})
+                {otrosIngresos.length > 0
+                  ? `SUBTOTAL APORTES INTEGRANTES (${filteredPagos.length})`
+                  : `TOTAL RECAUDADO POR APORTES (${filteredPagos.length} ${
+                      filteredPagos.length === 1 ? 'INTEGRANTE' : 'INTEGRANTES'
+                    })`}
               </td>
               <td className="py-3 px-3 text-right tabular-nums">
                 {formatBs(totalFiltradoBs)}
@@ -285,6 +298,46 @@ export default function PagosTableCard({
           </tfoot>
         </table>
       </div>
+
+      {/* Otros ingresos adicionales del período (USDT, intereses bancarios, etc.) */}
+      {otrosIngresos.length > 0 && (
+        <div className="rounded-2xl border border-purple-200/70 bg-[#faf8fd] p-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-zinc-800">
+              Otros Ingresos Registrados ({otrosIngresos.length})
+            </span>
+            <span className="text-xs font-bold text-purple-800 tabular-nums">
+              +{formatBs(totalOtrosIngresosBs)} (
+              {formatUsd(totalOtrosIngresosBs, tasaUsd)})
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {otrosIngresos.map((item) => (
+              <div
+                key={item.id}
+                className="rounded-xl bg-white border border-zinc-200/70 px-3 py-2 flex items-center justify-between gap-2 text-xs"
+              >
+                <span className="text-zinc-700 truncate">
+                  <span className="text-zinc-400 font-mono mr-1.5">
+                    #{item.numero}
+                  </span>
+                  {item.descripcion}
+                </span>
+                <span className="font-semibold text-zinc-900 tabular-nums shrink-0">
+                  {formatBs(item.montoBs)}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="pt-2 border-t border-purple-200/60 flex items-center justify-between text-xs font-bold text-zinc-900">
+            <span>TOTAL GENERAL RECAUDADO (APORTES + OTROS INGRESOS)</span>
+            <span className="text-[#6838a8] tabular-nums">
+              {formatBs(totalGeneralIngresosBs)} (
+              {formatUsd(totalGeneralIngresosBs, tasaUsd)})
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
